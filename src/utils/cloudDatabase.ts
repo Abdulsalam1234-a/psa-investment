@@ -439,6 +439,26 @@ export const syncRecordToCloud = async (
   record: any
 ): Promise<boolean> => {
   const config = getCloudDbConfig();
+
+  // 1. Attempt secure serverless backend proxy first
+  try {
+    const apiRes = await fetch('/api/database', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        table: tableName,
+        records: [record],
+        provider: config.provider === 'local_fallback' ? 'firebase' : config.provider
+      })
+    });
+    if (apiRes.ok) {
+      const json = await apiRes.json();
+      if (json.success) return true;
+    }
+  } catch {
+    // Serverless proxy unavailable, proceed to direct client connection
+  }
+
   if (config.provider === 'local_fallback') {
     return true;
   }
