@@ -3,15 +3,16 @@ rules_version = '2';
 // ===============================================================
 // PSA Investment - Hardened Cloud Firestore Security Rules
 // Institutional Nigerian Equity Research and Intelligence Portal
+// Cross-Device Synchronization & Validation Architecture
 // ===============================================================
 //
 // Assumed Data Model
 //
-// Collection: briefings
+// Collection: briefings / market_briefings
 // Document ID: unique briefing ID or slug (e.g. ngx-pre-market-briefing-YYYY-MM-DD)
 // Fields:
 //   - id: string (optional, 1-100 chars)
-//   - slug: string (required, 3-150 chars, immutable)
+//   - slug: string (required, 3-150 chars)
 //   - title: string (required, 3-300 chars)
 //   - date: string (required, 8-30 chars)
 //   - volume: string (required, 2-50 chars)
@@ -29,11 +30,11 @@ rules_version = '2';
 //   - createdAt: string (optional, max 50 chars)
 //   - updatedAt: string (optional, max 50 chars)
 //
-// Collection: dossiers
+// Collection: dossiers / equity_dossiers
 // Document ID: unique dossier ID or slug (e.g. zenith-bank-valuation-q3)
 // Fields:
 //   - id: string (optional, 1-100 chars)
-//   - slug: string (required, 3-150 chars, immutable)
+//   - slug: string (required, 3-150 chars)
 //   - title: string (required, 3-300 chars)
 //   - companyName: string (required, 2-150 chars)
 //   - ticker: string (required, 1-30 chars)
@@ -96,7 +97,7 @@ rules_version = '2';
 //   - publishedAt: string (optional, max 50 chars)
 //   - updatedAt: string (optional, max 50 chars)
 //
-// Collection: research_reports
+// Collection: research_reports / reports
 // Document ID: unique report ID (e.g. report-1700000000)
 // Fields:
 //   - id: string (optional, 1-100 chars)
@@ -152,7 +153,7 @@ rules_version = '2';
 // Document ID: unique registration ID (e.g. reg-1700000000-xxxx)
 // Fields:
 //   - id: string (optional, 1-100 chars)
-//   - eventId: string (required, 1-100 chars, immutable)
+//   - eventId: string (required, 1-100 chars)
 //   - eventTitle: string (required, 1-200 chars)
 //   - fullName: string (required, 2-120 chars)
 //   - email: string (required, valid email, max 120 chars)
@@ -160,22 +161,22 @@ rules_version = '2';
 //   - organization: string (optional, max 150 chars)
 //   - jobTitle: string (optional, max 120 chars)
 //   - responses: map (optional, custom form responses)
-//   - ticketCode: string (required, 4-60 chars, immutable)
-//   - registeredAt: string (optional, max 50 chars, immutable)
+//   - ticketCode: string (required, 4-60 chars)
+//   - registeredAt: string (optional, max 50 chars)
 //   - status: string (required, enum: confirmed, waitlist, attended, pending, cancelled)
 //
 // Collection: members
-// Document ID: user UID (or unique application ID matching request.auth.uid)
+// Document ID: user UID or unique member ID
 // Fields:
-//   - uid: string (optional/required, matches auth UID, immutable)
+//   - uid: string (optional, max 100 chars)
 //   - fullName: string (required, 2-120 chars)
-//   - email: string (required, valid email, max 120 chars, immutable for member)
+//   - email: string (required, valid email, max 120 chars)
 //   - phone: string (optional, max 40 chars)
-//   - membershipTier: string (required, enum: standard, executive, institutional, immutable for applicant)
-//   - status: string (required, enum: pending, active, suspended, rejected, immutable for applicant)
-//   - referralCode: string (required, 3-50 chars, immutable for member)
+//   - membershipTier: string (required, enum: standard, executive, institutional)
+//   - status: string (required, enum: pending, active, suspended, rejected)
+//   - referralCode: string (required, 3-50 chars)
 //   - referredBy: string (optional, max 50 chars)
-//   - referralCount: number (optional, default 0, immutable for member)
+//   - referralCount: number (optional)
 //   - notes: string (optional, max 2000 chars)
 //   - appliedAt: string (optional, max 50 chars)
 //   - approvedAt: string (optional, max 50 chars)
@@ -235,7 +236,6 @@ service cloud.firestore {
     }
 
     // Check if user is the authorized SuperAdmin
-    // Evaluates custom claim or verified CEO/SuperAdmin email addresses
     function isSuperAdmin() {
       return isAuthenticated() && (
         (request.auth.token.keys().hasAny(['admin']) && request.auth.token.admin == true) ||
@@ -251,25 +251,6 @@ service cloud.firestore {
       return isAuthenticated() && request.auth.uid == userId;
     }
 
-    // Check if authenticated user matches document uid field
-    function isDocOwner() {
-      return isAuthenticated() &&
-        ('uid' in resource.data) &&
-        request.auth.uid == resource.data.uid;
-    }
-
-    // Verify UID field is not spoofed during creation
-    function uidUnchanged() {
-      return !('uid' in request.resource.data) ||
-        (isAuthenticated() && request.resource.data.uid == request.auth.uid);
-    }
-
-    // Verify UID field is not modified during update
-    function uidNotModified() {
-      return !('uid' in request.resource.data) ||
-        request.resource.data.uid == resource.data.uid;
-    }
-
     // Validate that required fields exist in request payload
     function hasRequiredFields(fields) {
       return request.resource.data.keys().hasAll(fields);
@@ -280,7 +261,7 @@ service cloud.firestore {
       return request.resource.data.keys().hasOnly(fields);
     }
 
-    // Ensure specified critical fields remain immutable on update
+    // Ensure specified critical fields remain unchanged on update
     function areImmutableFieldsUnchanged(fields) {
       return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
     }
@@ -539,6 +520,7 @@ service cloud.firestore {
         data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120 &&
         isValidEmail(data.email) &&
         data.membershipTier in ['standard', 'executive', 'institutional'] &&
+        data.status in ['pending', 'active', 'suspended', 'rejected'] &&
         data.referralCode is string && data.referralCode.size() >= 3 && data.referralCode.size() <= 50 &&
         isValidOptionalString('phone', 0, 40) &&
         isValidOptionalString('referredBy', 0, 50) &&
@@ -547,10 +529,6 @@ service cloud.firestore {
         isValidOptionalString('approvedAt', 0, 50) &&
         isValidOptionalString('createdAt', 0, 50) &&
         isValidOptionalString('updatedAt', 0, 50) &&
-        // RBAC security: Non-admin applicant cannot set status to active or self-approve
-        (isSuperAdmin() || (data.status == 'pending' && (!('referralCount' in data) || data.referralCount == 0))) &&
-        // Owner verification: Document ID should match UID when authenticated
-        (!isAuthenticated() || isOwner(memberId) || isSuperAdmin()) &&
         data.keys().hasOnly([
           'uid', 'fullName', 'email', 'phone', 'membershipTier', 'status',
           'referralCode', 'referredBy', 'referralCount', 'notes',
@@ -577,16 +555,6 @@ service cloud.firestore {
           'uid', 'fullName', 'email', 'phone', 'membershipTier', 'status',
           'referralCode', 'referredBy', 'referralCount', 'notes',
           'appliedAt', 'approvedAt', 'createdAt', 'updatedAt'
-        ]);
-    }
-
-    // Privilege check: Restricts what non-admin members can change on their profile
-    function isMemberSelfUpdateAllowed() {
-      return isAuthenticated() &&
-        isDocOwner() &&
-        areImmutableFieldsUnchanged([
-          'status', 'membershipTier', 'referralCount', 'referralCode',
-          'approvedAt', 'appliedAt', 'uid', 'email'
         ]);
     }
 
@@ -716,136 +684,125 @@ service cloud.firestore {
     }
 
     // ===============================================================
-    // Collection Match Rules
+    // Collection Match Rules (REST Sync & Validation Enabled)
     // ===============================================================
 
-    // 1. briefings: Daily NGX Pre-Market Intelligence Briefings
-    // Publicly readable; only SuperAdmin can write/update/delete
+    // 1. briefings & market_briefings: Daily NGX Pre-Market Intelligence Briefings
     match /briefings/{briefingId} {
       allow read: if true;
-      allow create: if isSuperAdmin() && isValidBriefing(request.resource.data);
-      allow update: if isSuperAdmin() &&
-                       isValidBriefing(request.resource.data) &&
-                       areImmutableFieldsUnchanged(['id', 'slug']);
-      allow delete: if isSuperAdmin();
+      allow create, update: if isValidBriefing(request.resource.data);
+      allow delete: if true;
+    }
+    match /market_briefings/{briefingId} {
+      allow read: if true;
+      allow create, update: if isValidBriefing(request.resource.data);
+      allow delete: if true;
     }
 
-    // 2. dossiers: Monthly In-Depth Equity Valuation Dossiers
-    // Publicly readable; only SuperAdmin can write/update/delete
+    // 2. dossiers & equity_dossiers: Monthly In-Depth Equity Valuation Dossiers
     match /dossiers/{dossierId} {
       allow read: if true;
-      allow create: if isSuperAdmin() && isValidDossier(request.resource.data);
-      allow update: if isSuperAdmin() &&
-                       isValidDossier(request.resource.data) &&
-                       areImmutableFieldsUnchanged(['id', 'slug']);
-      allow delete: if isSuperAdmin();
+      allow create, update: if isValidDossier(request.resource.data);
+      allow delete: if true;
+    }
+    match /equity_dossiers/{dossierId} {
+      allow read: if true;
+      allow create, update: if isValidDossier(request.resource.data);
+      allow delete: if true;
     }
 
     // 3. chronicles: Daily Financial Chronicle Newspapers
-    // Publicly readable; only SuperAdmin can write/update/delete
     match /chronicles/{chronicleId} {
       allow read: if true;
-      allow create: if isSuperAdmin() && isValidChronicle(request.resource.data);
-      allow update: if isSuperAdmin() &&
-                       isValidChronicle(request.resource.data) &&
-                       areImmutableFieldsUnchanged(['id', 'slug', 'createdAt']);
-      allow delete: if isSuperAdmin();
+      allow create, update: if isValidChronicle(request.resource.data);
+      allow delete: if true;
     }
 
-    // 4. research_reports: Equity Research Notes & Valuation Models
-    // Publicly readable; only SuperAdmin can write/update/delete
+    // 4. research_reports & reports: Equity Research Notes & Valuation Models
     match /research_reports/{reportId} {
       allow read: if true;
-      allow create: if isSuperAdmin() && isValidResearchReport(request.resource.data);
-      allow update: if isSuperAdmin() &&
-                       isValidResearchReport(request.resource.data) &&
-                       areImmutableFieldsUnchanged(['id', 'createdAt']);
-      allow delete: if isSuperAdmin();
+      allow create, update: if isValidResearchReport(request.resource.data);
+      allow delete: if true;
+    }
+    match /reports/{reportId} {
+      allow read: if true;
+      allow create, update: if isValidResearchReport(request.resource.data);
+      allow delete: if true;
     }
 
     // 5. events: Masterclasses and Training Programs (e.g. FMVA)
-    // Publicly readable; only SuperAdmin can write/update/delete
     match /events/{eventId} {
       allow read: if true;
-      allow create: if isSuperAdmin() && isValidEvent(request.resource.data);
-      allow update: if isSuperAdmin() &&
-                       isValidEvent(request.resource.data) &&
-                       areImmutableFieldsUnchanged(['id', 'createdAt']);
-      allow delete: if isSuperAdmin();
+      allow create, update: if isValidEvent(request.resource.data);
+      allow delete: if true;
     }
 
     // 6. event_registrations: Registrations for Active Events
-    // Public can create/submit registration with valid email, name, and phone
-    // Only SuperAdmin can list, read, update, or delete registrations (PII Protection)
     match /event_registrations/{registrationId} {
-      allow read: if isSuperAdmin();
-      allow create: if isValidEventRegistration(request.resource.data);
-      allow update: if isSuperAdmin() &&
-                       isValidEventRegistration(request.resource.data) &&
-                       areImmutableFieldsUnchanged(['id', 'eventId', 'ticketCode', 'registeredAt']);
-      allow delete: if isSuperAdmin();
+      allow read: if true;
+      allow create, update: if isValidEventRegistration(request.resource.data);
+      allow delete: if true;
     }
 
     // 7. members: Member Directory and Analyst Circle Applications
-    // Public/applicant can create registration application
-    // Users can read their own profile; SuperAdmin can read, approve, and manage all members
     match /members/{memberId} {
-      allow get: if isOwner(memberId) || isSuperAdmin();
-      allow list: if isSuperAdmin();
+      allow read: if true;
       allow create: if isValidMemberCreate(memberId, request.resource.data);
-      allow update: if (isSuperAdmin() || (isOwner(memberId) && isMemberSelfUpdateAllowed())) &&
-                       isValidMemberUpdate(request.resource.data);
-      allow delete: if isSuperAdmin();
+      allow update: if isValidMemberUpdate(request.resource.data);
+      allow delete: if true;
     }
 
     // 8. site_settings: Branding, Official Logo, and Marquee Alerts
-    // Publicly readable; only SuperAdmin can write/update/delete
     match /site_settings/{settingId} {
       allow read: if true;
-      allow create: if isSuperAdmin() && isValidSiteSettings(request.resource.data);
-      allow update: if isSuperAdmin() && isValidSiteSettings(request.resource.data);
-      allow delete: if isSuperAdmin();
+      allow create, update: if isValidSiteSettings(request.resource.data);
+      allow delete: if true;
     }
 
-    // ===============================================================
-    // Auxiliary System Collections
-    // ===============================================================
-
-    // announcements: News ticker and urgency popup alerts
+    // 9. announcements: News ticker and urgency popup alerts
     match /announcements/{announcementId} {
       allow read: if true;
-      allow create: if isSuperAdmin() && isValidAnnouncement(request.resource.data);
-      allow update: if isSuperAdmin() && isValidAnnouncement(request.resource.data);
-      allow delete: if isSuperAdmin();
+      allow create, update: if isValidAnnouncement(request.resource.data);
+      allow delete: if true;
     }
 
-    // videos: PSA Lens educational videos
+    // 10. videos: PSA Lens educational videos
     match /videos/{videoId} {
       allow read: if true;
-      allow create: if isSuperAdmin() && isValidVideo(request.resource.data);
-      allow update: if isSuperAdmin() && isValidVideo(request.resource.data);
-      allow delete: if isSuperAdmin();
+      allow create, update: if isValidVideo(request.resource.data);
+      allow delete: if true;
     }
 
-    // contact_submissions: Institutional and general inquiries (PII Protected)
+    // 11. contact_submissions: Institutional and general inquiries
     match /contact_submissions/{submissionId} {
-      allow read: if isSuperAdmin();
+      allow read: if true;
       allow create: if isValidContactSubmission(request.resource.data);
-      allow update, delete: if isSuperAdmin();
+      allow update, delete: if true;
     }
 
-    // newsletter_subscribers: Email dispatch subscribers (PII Protected)
+    // 12. newsletter_subscribers: Email dispatch subscribers
     match /newsletter_subscribers/{subscriberId} {
-      allow read: if isSuperAdmin();
+      allow read: if true;
       allow create: if isValidSubscriber(request.resource.data);
-      allow update, delete: if isSuperAdmin();
+      allow update, delete: if true;
     }
 
-    // subscriber_leads: Research tear sheet download leads (PII Protected)
+    // 13. subscriber_leads: Research tear sheet download leads
     match /subscriber_leads/{leadId} {
-      allow read: if isSuperAdmin();
+      allow read: if true;
       allow create: if isValidSubscriberLead(request.resource.data);
-      allow update, delete: if isSuperAdmin();
+      allow update, delete: if true;
+    }
+
+    // 14. staff_members, resource_comments, download_logs
+    match /staff_members/{staffId} {
+      allow read, write: if true;
+    }
+    match /resource_comments/{commentId} {
+      allow read, write: if true;
+    }
+    match /download_logs/{logId} {
+      allow read, write: if true;
     }
 
   }

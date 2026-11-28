@@ -15,6 +15,14 @@ const ALLOWED_TABLES = new Set([
   'event_registrations',
   'site_settings',
   'security_audit_logs',
+  'reports',
+  'research_reports',
+  'storage_files',
+  'contact_submissions',
+  'newsletter_subscribers',
+  'subscriber_leads',
+  'announcements',
+  'videos',
   'psa_briefings',
   'psa_dossiers',
   'psa_chronicles',
@@ -22,8 +30,24 @@ const ALLOWED_TABLES = new Set([
   'psa_events',
   'psa_event_registrations',
   'psa_site_settings',
-  'psa_security_audit_logs'
+  'psa_security_audit_logs',
+  'psa_reports',
+  'psa_research_reports',
+  'psa_storage_files',
+  'psa_contact_submissions',
+  'psa_newsletter_subscribers',
+  'psa_subscriber_leads',
+  'psa_announcements',
+  'psa_videos'
 ]);
+
+function normalizeCollection(rawTable: string): string {
+  const clean = rawTable.replace(/^psa_/, '');
+  if (clean === 'reports') return 'research_reports';
+  if (clean === 'equity_dossiers') return 'dossiers';
+  if (clean === 'market_briefings') return 'briefings';
+  return clean;
+}
 
 function toFirestoreFields(obj: Record<string, any>): Record<string, any> {
   const fields: Record<string, any> = {};
@@ -92,8 +116,8 @@ export default async function handler(req: any, res: any) {
   const provider = (req.query?.provider || req.body?.provider || '').toLowerCase();
 
   // Firebase Environment Keys
-  const fbProject = process.env.FIREBASE_PROJECT_ID || process.env.VITE_FIREBASE_PROJECT_ID || req.body?.firebaseProjectId;
-  const fbApiKey = process.env.FIREBASE_API_KEY || process.env.VITE_FIREBASE_API_KEY || req.body?.apiKey;
+  const fbProject = process.env.FIREBASE_PROJECT_ID || process.env.VITE_FIREBASE_PROJECT_ID || req.body?.firebaseProjectId || 'psa-investment';
+  const fbApiKey = process.env.FIREBASE_API_KEY || process.env.VITE_FIREBASE_API_KEY || req.body?.apiKey || 'AIzaSyCcjm8IcSQhLqes9o-vJK2x-cgJ5OrmT14';
 
   // Supabase Environment Keys
   const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
@@ -126,7 +150,7 @@ export default async function handler(req: any, res: any) {
     if (!rawTable || !ALLOWED_TABLES.has(rawTable)) {
       return res.status(400).json({ error: 'Invalid or unauthorized table name specified.' });
     }
-    const cleanTable = rawTable.replace(/^psa_/, '');
+    const cleanTable = normalizeCollection(rawTable);
 
     // 1A. Firebase Firestore GET
     if (isFirebase) {
@@ -193,7 +217,7 @@ export default async function handler(req: any, res: any) {
     }
 
     const payload = Array.isArray(records) ? records : [records];
-    const cleanTable = rawTable.replace(/^psa_/, '');
+    const cleanTable = normalizeCollection(rawTable);
 
     // 2A. Firebase Firestore POST / PATCH
     if (isFirebase) {

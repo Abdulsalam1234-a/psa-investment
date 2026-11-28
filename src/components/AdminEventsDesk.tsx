@@ -91,7 +91,11 @@ export const AdminEventsDesk: React.FC = () => {
 
   // Selected event for registration table
   const selectedEvent = events.find(e => e.id === selectedEventId) || events[0];
-  const registrationsForSelected = eventRegistrations.filter(r => r.eventId === selectedEvent?.id);
+  const registrationsForSelected = eventRegistrations.filter(r =>
+    r.eventId === selectedEvent?.id ||
+    (selectedEvent?.slug && r.eventId === selectedEvent.slug) ||
+    (selectedEvent?.title && r.eventTitle === selectedEvent.title)
+  );
 
   const showToast = (msg: string) => {
     setToastMessage(msg);

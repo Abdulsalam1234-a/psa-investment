@@ -26,21 +26,33 @@ export interface CloudDbConfig {
 
 const CONFIG_KEY = 'psa_cloud_db_config';
 
+export const normalizeCollectionName = (tableName: string): string => {
+  const clean = tableName.replace(/^psa_/, '');
+  if (clean === 'reports') return 'research_reports';
+  if (clean === 'equity_dossiers') return 'dossiers';
+  if (clean === 'market_briefings') return 'briefings';
+  return clean;
+};
+
 export const getCloudDbConfig = (): CloudDbConfig => {
   try {
     const saved = localStorage.getItem(CONFIG_KEY);
     if (saved) {
-      return JSON.parse(saved);
+      const parsed = JSON.parse(saved);
+      // Ensure we do not get stuck in a stale local_fallback if cloud credentials exist
+      if (parsed.provider !== 'local_fallback' && (parsed.projectUrl || parsed.firebaseProjectId)) {
+        return parsed;
+      }
     }
   } catch (e) {
     console.warn('Failed to parse cloud DB config:', e);
   }
 
-  // Check for environment variables if injected by Vite
-  const envFbProject = (import.meta as any).env?.VITE_FIREBASE_PROJECT_ID || '';
-  const envFbKey = (import.meta as any).env?.VITE_FIREBASE_API_KEY || '';
-  const envFbAuthDomain = (import.meta as any).env?.VITE_FIREBASE_AUTH_DOMAIN || '';
-  const envFbBucket = (import.meta as any).env?.VITE_FIREBASE_STORAGE_BUCKET || '';
+  // Check for environment variables if injected by Vite, or default to production Firebase credentials
+  const envFbProject = (import.meta as any).env?.VITE_FIREBASE_PROJECT_ID || 'psa-investment';
+  const envFbKey = (import.meta as any).env?.VITE_FIREBASE_API_KEY || 'AIzaSyCcjm8IcSQhLqes9o-vJK2x-cgJ5OrmT14';
+  const envFbAuthDomain = (import.meta as any).env?.VITE_FIREBASE_AUTH_DOMAIN || 'psa-investment.firebaseapp.com';
+  const envFbBucket = (import.meta as any).env?.VITE_FIREBASE_STORAGE_BUCKET || 'psa-investment.firebasestorage.app';
 
   const envSupaUrl = (import.meta as any).env?.VITE_SUPABASE_URL || '';
   const envSupaKey = (import.meta as any).env?.VITE_SUPABASE_ANON_KEY || '';
@@ -294,7 +306,7 @@ export const syncTableToCloud = async (
       let synced = 0;
       for (const item of records) {
         const docId = item.id || item.slug || item.uid || `doc_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-        const cleanCollection = tableName.replace(/^psa_/, '');
+        const cleanCollection = normalizeCollectionName(tableName);
         const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents/${encodeURIComponent(cleanCollection)}/${encodeURIComponent(docId)}?key=${encodeURIComponent(apiKey)}`;
         const fields = toFirestoreFields(item);
         const writeRes = await fetch(url, {
@@ -375,7 +387,7 @@ export const fetchTableFromCloud = async <T = any>(
     if (!projectId || !apiKey) return null;
 
     try {
-      const cleanCollection = tableName.replace(/^psa_/, '');
+      const cleanCollection = normalizeCollectionName(tableName);
       const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents/${encodeURIComponent(cleanCollection)}?key=${encodeURIComponent(apiKey)}`;
       const res = await fetch(url);
       if (res.ok) {
@@ -437,7 +449,7 @@ export const syncRecordToCloud = async (
     if (!projectId || !apiKey) return true;
 
     try {
-      const cleanCollection = tableName.replace(/^psa_/, '');
+      const cleanCollection = normalizeCollectionName(tableName);
       const docId = record.id || record.slug || record.uid || `doc_${Date.now()}`;
       const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents/${encodeURIComponent(cleanCollection)}/${encodeURIComponent(docId)}?key=${encodeURIComponent(apiKey)}`;
       const fields = toFirestoreFields(record);
@@ -493,7 +505,7 @@ export const deleteRecordFromCloud = async (
     if (!projectId || !apiKey) return true;
 
     try {
-      const cleanCollection = tableName.replace(/^psa_/, '');
+      const cleanCollection = normalizeCollectionName(tableName);
       const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents/${encodeURIComponent(cleanCollection)}/${encodeURIComponent(id)}?key=${encodeURIComponent(apiKey)}`;
       const res = await fetch(url, { method: 'DELETE' });
       return res.ok;

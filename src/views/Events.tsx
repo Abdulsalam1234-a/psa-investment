@@ -84,19 +84,7 @@ export const Events: React.FC<EventsProps> = ({
     }
   }, [currentEvent]);
 
-  // Autofill user credentials if logged in
-  useEffect(() => {
-    if (memberProfile) {
-      setRegFullName(memberProfile.fullName || '');
-      setRegEmail(memberProfile.email || '');
-      setRegPhone(memberProfile.phone || '');
-    } else if (currentUser) {
-      setRegFullName(currentUser.displayName || '');
-      setRegEmail(currentUser.email || '');
-    }
-  }, [memberProfile, currentUser, selectedEventForRegister, currentEvent]);
-
-  // Reset dynamic form when active event changes
+  // Restore cached form draft or autofill user credentials when active event changes
   useEffect(() => {
     const targetEvent = selectedEventForRegister || currentEvent;
     if (targetEvent) {
@@ -108,11 +96,86 @@ export const Events: React.FC<EventsProps> = ({
           initialResp[f.id] = '';
         }
       });
+
+      // Check for cached draft in localStorage to protect against network drops or page reloads
+      const draftKey = `psa_event_draft_${targetEvent.id}`;
+      try {
+        const savedDraft = localStorage.getItem(draftKey);
+        if (savedDraft) {
+          const draft = JSON.parse(savedDraft);
+          if (draft.fullName) setRegFullName(draft.fullName);
+          else if (memberProfile?.fullName) setRegFullName(memberProfile.fullName);
+          else if (currentUser?.displayName) setRegFullName(currentUser.displayName);
+
+          if (draft.email) setRegEmail(draft.email);
+          else if (memberProfile?.email) setRegEmail(memberProfile.email);
+          else if (currentUser?.email) setRegEmail(currentUser.email);
+
+          if (draft.phone) setRegPhone(draft.phone);
+          else if (memberProfile?.phone) setRegPhone(memberProfile.phone);
+
+          if (draft.organization) setRegOrg(draft.organization);
+          if (draft.jobTitle) setRegTitle(draft.jobTitle);
+
+          if (draft.responses && typeof draft.responses === 'object') {
+            setDynamicResponses({ ...initialResp, ...draft.responses });
+          } else {
+            setDynamicResponses(initialResp);
+          }
+          setRegError(null);
+          setRegSuccess(null);
+          return;
+        }
+      } catch (e) {
+        console.warn('Draft restoration notice:', e);
+      }
+
+      // Default initialization if no draft exists
+      if (memberProfile) {
+        setRegFullName(memberProfile.fullName || '');
+        setRegEmail(memberProfile.email || '');
+        setRegPhone(memberProfile.phone || '');
+      } else if (currentUser) {
+        setRegFullName(currentUser.displayName || '');
+        setRegEmail(currentUser.email || '');
+      }
       setDynamicResponses(initialResp);
       setRegError(null);
       setRegSuccess(null);
     }
-  }, [selectedEventForRegister, currentEvent]);
+  }, [selectedEventForRegister, currentEvent, memberProfile, currentUser]);
+
+  // Persist form draft to localStorage on every change to protect against network glitches
+  useEffect(() => {
+    const targetEvent = selectedEventForRegister || currentEvent;
+    if (!targetEvent || regSuccess) return;
+
+    const hasTyped =
+      regFullName.trim() !== '' ||
+      regEmail.trim() !== '' ||
+      regPhone.trim() !== '' ||
+      regOrg.trim() !== '' ||
+      regTitle.trim() !== '' ||
+      Object.values(dynamicResponses).some(v => v !== '' && v !== false && v !== undefined);
+
+    const draftKey = `psa_event_draft_${targetEvent.id}`;
+    if (hasTyped) {
+      try {
+        const payload = {
+          fullName: regFullName,
+          email: regEmail,
+          phone: regPhone,
+          organization: regOrg,
+          jobTitle: regTitle,
+          responses: dynamicResponses,
+          savedAt: new Date().toISOString()
+        };
+        localStorage.setItem(draftKey, JSON.stringify(payload));
+      } catch (e) {
+        console.warn('Failed to save event draft to localStorage:', e);
+      }
+    }
+  }, [regFullName, regEmail, regPhone, regOrg, regTitle, dynamicResponses, selectedEventForRegister, currentEvent, regSuccess]);
 
   // Modal toggleability: Lock body scroll & listen for Escape key
   useEffect(() => {
@@ -222,6 +285,13 @@ export const Events: React.FC<EventsProps> = ({
         jobTitle: regTitle.trim(),
         responses: dynamicResponses
       });
+
+      // Clear form draft from cache upon verified successful registration
+      try {
+        localStorage.removeItem(`psa_event_draft_${target.id}`);
+      } catch (e) {
+        console.warn('Failed to clear event draft cache:', e);
+      }
 
       setRegSuccess(registration);
     } catch (err) {

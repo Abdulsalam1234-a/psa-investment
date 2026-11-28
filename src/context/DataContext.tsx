@@ -610,11 +610,14 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return [completeReport, ...prev];
     });
 
+    syncRecordToCloud('psa_reports', completeReport).catch(e => console.warn(e));
+
     return completeReport;
   };
 
   const deleteReport = async (id: string) => {
     setReports(prev => prev.filter(r => r.id !== id));
+    deleteRecordFromCloud('psa_reports', id).catch(e => console.warn(e));
   };
 
   const incrementReportView = async (id: string) => {
@@ -684,11 +687,14 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return [completeVideo, ...prev];
     });
 
+    syncRecordToCloud('psa_videos', completeVideo).catch(e => console.warn(e));
+
     return completeVideo;
   };
 
   const deleteVideo = async (id: string) => {
     setVideos(prev => prev.filter(v => v.id !== id));
+    deleteRecordFromCloud('psa_videos', id).catch(e => console.warn(e));
   };
 
   const trackVideoClick = async (id: string) => {
@@ -702,18 +708,22 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (!member) return;
 
     const now = new Date().toISOString();
+    const updatedMember = { ...member, status: 'active' as const, approvedAt: now, updatedAt: now };
     setMembers(prev =>
       prev.map(m => {
         if (m.uid === uid) {
-          return { ...m, status: 'active', approvedAt: now, updatedAt: now };
+          return updatedMember;
         }
         // Increment referrer count
         if (member.referredBy && m.referralCode === member.referredBy) {
-          return { ...m, referralCount: m.referralCount + 1, updatedAt: now };
+          const refUpdated = { ...m, referralCount: m.referralCount + 1, updatedAt: now };
+          syncRecordToCloud('psa_members', refUpdated).catch(e => console.warn(e));
+          return refUpdated;
         }
         return m;
       })
     );
+    syncRecordToCloud('psa_members', updatedMember).catch(e => console.warn(e));
 
     logDispatch({
       recipientEmail: member.email,
@@ -729,9 +739,11 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (!member) return;
 
     const now = new Date().toISOString();
+    const updatedMember = { ...member, status: 'rejected' as const, updatedAt: now };
     setMembers(prev =>
-      prev.map(m => (m.uid === uid ? { ...m, status: 'rejected', updatedAt: now } : m))
+      prev.map(m => (m.uid === uid ? updatedMember : m))
     );
+    syncRecordToCloud('psa_members', updatedMember).catch(e => console.warn(e));
 
     logDispatch({
       recipientEmail: member.email,
@@ -747,21 +759,42 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const suspendMember = async (uid: string) => {
     const now = new Date().toISOString();
     setMembers(prev =>
-      prev.map(m => (m.uid === uid ? { ...m, status: 'suspended', updatedAt: now } : m))
+      prev.map(m => {
+        if (m.uid === uid) {
+          const updated = { ...m, status: 'suspended' as const, updatedAt: now };
+          syncRecordToCloud('psa_members', updated).catch(e => console.warn(e));
+          return updated;
+        }
+        return m;
+      })
     );
   };
 
   const reinstateMember = async (uid: string) => {
     const now = new Date().toISOString();
     setMembers(prev =>
-      prev.map(m => (m.uid === uid ? { ...m, status: 'active', updatedAt: now } : m))
+      prev.map(m => {
+        if (m.uid === uid) {
+          const updated = { ...m, status: 'active' as const, updatedAt: now };
+          syncRecordToCloud('psa_members', updated).catch(e => console.warn(e));
+          return updated;
+        }
+        return m;
+      })
     );
   };
 
   const updateMemberRecord = async (uid: string, data: Partial<Member>) => {
     const now = new Date().toISOString();
     setMembers(prev =>
-      prev.map(m => (m.uid === uid ? { ...m, ...data, updatedAt: now } : m))
+      prev.map(m => {
+        if (m.uid === uid) {
+          const updated = { ...m, ...data, updatedAt: now };
+          syncRecordToCloud('psa_members', updated).catch(e => console.warn(e));
+          return updated;
+        }
+        return m;
+      })
     );
   };
 
@@ -926,16 +959,25 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       createdAt: new Date().toISOString()
     };
     setContactSubmissions(prev => [newSubmission, ...prev]);
+    syncRecordToCloud('psa_contact_submissions', newSubmission).catch(e => console.warn(e));
   };
 
   const updateContactStatus = async (id: string, status: 'unread' | 'reviewed' | 'archived') => {
     setContactSubmissions(prev =>
-      prev.map(c => (c.id === id ? { ...c, status } : c))
+      prev.map(c => {
+        if (c.id === id) {
+          const updated = { ...c, status };
+          syncRecordToCloud('psa_contact_submissions', updated).catch(e => console.warn(e));
+          return updated;
+        }
+        return c;
+      })
     );
   };
 
   const deleteContact = async (id: string) => {
     setContactSubmissions(prev => prev.filter(c => c.id !== id));
+    deleteRecordFromCloud('psa_contact_submissions', id).catch(e => console.warn(e));
   };
 
   const subscribeNewsletter = async (
@@ -959,6 +1001,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
 
     setSubscribers(prev => [newSub, ...prev]);
+    syncRecordToCloud('psa_newsletter_subscribers', newSub).catch(e => console.warn(e));
     return newSub;
   };
 
@@ -1033,8 +1076,8 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const next = [newChronicle, ...prev];
         return next.sort((a, b) => new Date(b.publishedAt || b.createdAt).getTime() - new Date(a.publishedAt || a.createdAt).getTime());
       });
-      syncRecordToCloud('psa_chronicles', newChronicle).catch(e => console.warn(e));
     }
+    syncRecordToCloud('psa_chronicles', result!).catch(e => console.warn(e));
     return result!;
   };
 
@@ -1409,7 +1452,11 @@ https://psainvestment.com.ng`;
       'low'
     );
 
-    syncRecordToCloud('psa_event_registrations', newReg).catch(e => console.warn(e));
+    try {
+      await syncRecordToCloud('psa_event_registrations', newReg);
+    } catch (e) {
+      console.warn('Direct Firestore registration sync notice:', e);
+    }
     syncRecordToCloud('psa_email_dispatches', {
       id: `email-${Date.now()}-${newReg.ticketCode}`,
       recipientEmail: newReg.email,
@@ -1472,11 +1519,13 @@ https://psainvestment.com.ng`;
         });
       }
     }
+    syncRecordToCloud('psa_announcements', result!).catch(e => console.warn(e));
     return result!;
   };
 
   const deleteAnnouncement = async (id: string) => {
     setAnnouncements(prev => prev.filter(a => a.id !== id));
+    deleteRecordFromCloud('psa_announcements', id).catch(e => console.warn(e));
   };
 
   const dismissAnnouncement = (id: string) => {
@@ -1495,15 +1544,19 @@ https://psainvestment.com.ng`;
   };
 
   const exportEventRegistrationsToCsv = (eventId?: string) => {
-    let targetEvents = events;
+    let _targetEvents = events;
     let regs = eventRegistrations;
     let fileName = `PSAI_Registrations_Excel_${Date.now()}.csv`;
 
     if (eventId && eventId !== 'all') {
       const event = events.find(e => e.id === eventId);
       if (event) {
-        targetEvents = [event];
-        regs = eventRegistrations.filter(r => r.eventId === eventId);
+        _targetEvents = [event];
+        regs = eventRegistrations.filter(r =>
+          r.eventId === eventId ||
+          (event.slug && r.eventId === event.slug) ||
+          (event.title && r.eventTitle === event.title)
+        );
         const safeSlug = event.slug.replace(/[^a-zA-Z0-9-_]/g, '_');
         fileName = `PSAI_${safeSlug}_Registrations_Excel.csv`;
       }
@@ -1597,11 +1650,16 @@ https://psainvestment.com.ng`;
   };
 
   const updateSiteSettings = async (settings: Partial<SiteSettings>) => {
+    let updatedSettings: SiteSettings | null = null;
     setSiteSettings(prev => {
       const updated = { ...prev, ...settings };
+      updatedSettings = updated;
       localStorage.setItem('psa_site_settings', JSON.stringify(updated));
       return updated;
     });
+    if (updatedSettings) {
+      syncRecordToCloud('psa_site_settings', { id: 'default', ...(updatedSettings as SiteSettings) }).catch(e => console.warn(e));
+    }
     logSecurityEvent(
       'Site Branding & Settings Updated',
       'Executive Admin Desk',
@@ -1696,13 +1754,27 @@ https://psainvestment.com.ng`;
         cloudDossiers,
         cloudBriefings,
         cloudEvents,
-        cloudMembers
+        cloudMembers,
+        cloudRegistrations,
+        cloudReports,
+        cloudSiteSettings,
+        cloudAnnouncements,
+        cloudVideos,
+        cloudContact,
+        cloudStorage
       ] = await Promise.allSettled([
         fetchTableFromCloud<ChronicleEdition>('psa_chronicles'),
         fetchTableFromCloud<EquityDossier>('psa_equity_dossiers'),
         fetchTableFromCloud<MarketBriefing>('psa_market_briefings'),
         fetchTableFromCloud<EventProgram>('psa_events'),
-        fetchTableFromCloud<Member>('psa_members')
+        fetchTableFromCloud<Member>('psa_members'),
+        fetchTableFromCloud<EventRegistration>('psa_event_registrations'),
+        fetchTableFromCloud<ResearchReport>('psa_reports'),
+        fetchTableFromCloud<SiteSettings>('psa_site_settings'),
+        fetchTableFromCloud<Announcement>('psa_announcements'),
+        fetchTableFromCloud<LearningVideo>('psa_videos'),
+        fetchTableFromCloud<ContactSubmission>('psa_contact_submissions'),
+        fetchTableFromCloud<StorageFile>('psa_storage_files')
       ]);
 
       if (cloudChronicles.status === 'fulfilled' && cloudChronicles.value && cloudChronicles.value.length > 0) {
@@ -1710,9 +1782,11 @@ https://psainvestment.com.ng`;
           const map = new Map<string, ChronicleEdition>();
           prev.forEach(c => map.set(c.id, c));
           cloudChronicles.value!.forEach(c => map.set(c.id, c));
-          return Array.from(map.values()).sort(
-            (a, b) => new Date(b.publishedAt || b.createdAt).getTime() - new Date(a.publishedAt || a.createdAt).getTime()
+          const sorted = Array.from(map.values()).sort(
+            (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
           );
+          localStorage.setItem('psa_chronicles', JSON.stringify(sorted));
+          return sorted;
         });
       }
 
@@ -1721,9 +1795,11 @@ https://psainvestment.com.ng`;
           const map = new Map<string, EquityDossier>();
           prev.forEach(d => map.set(d.id, d));
           cloudDossiers.value!.forEach(d => map.set(d.id, d));
-          return Array.from(map.values()).sort(
+          const sorted = Array.from(map.values()).sort(
             (a, b) => new Date(b.publishedAt || b.updatedAt).getTime() - new Date(a.publishedAt || a.updatedAt).getTime()
           );
+          localStorage.setItem('psa_equity_dossiers', JSON.stringify(sorted));
+          return sorted;
         });
       }
 
@@ -1732,9 +1808,11 @@ https://psainvestment.com.ng`;
           const map = new Map<string, MarketBriefing>();
           prev.forEach(b => map.set(b.id, b));
           cloudBriefings.value!.forEach(b => map.set(b.id, b));
-          return Array.from(map.values()).sort(
+          const sorted = Array.from(map.values()).sort(
             (a, b) => new Date(b.publishedAt || b.date).getTime() - new Date(a.publishedAt || a.date).getTime()
           );
+          localStorage.setItem('psa_market_briefings', JSON.stringify(sorted));
+          return sorted;
         });
       }
 
@@ -1743,7 +1821,22 @@ https://psainvestment.com.ng`;
           const map = new Map<string, EventProgram>();
           prev.forEach(e => map.set(e.id, e));
           cloudEvents.value!.forEach(e => map.set(e.id, e));
-          return Array.from(map.values());
+          const sorted = Array.from(map.values());
+          localStorage.setItem('psa_events', JSON.stringify(sorted));
+          return sorted;
+        });
+      }
+
+      if (cloudRegistrations.status === 'fulfilled' && cloudRegistrations.value && cloudRegistrations.value.length > 0) {
+        setEventRegistrations(prev => {
+          const map = new Map<string, EventRegistration>();
+          prev.forEach(r => map.set(r.id, r));
+          cloudRegistrations.value!.forEach(r => map.set(r.id, r));
+          const sorted = Array.from(map.values()).sort(
+            (a, b) => new Date(b.registeredAt).getTime() - new Date(a.registeredAt).getTime()
+          );
+          localStorage.setItem('psa_event_registrations', JSON.stringify(sorted));
+          return sorted;
         });
       }
 
@@ -1752,7 +1845,87 @@ https://psainvestment.com.ng`;
           const map = new Map<string, Member>();
           prev.forEach(m => map.set(m.uid, m));
           cloudMembers.value!.forEach(m => map.set(m.uid, m));
-          return Array.from(map.values());
+          const sorted = Array.from(map.values()).sort(
+            (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+          );
+          localStorage.setItem('psa_members', JSON.stringify(sorted));
+          return sorted;
+        });
+      }
+
+      if (cloudReports.status === 'fulfilled' && cloudReports.value && cloudReports.value.length > 0) {
+        setReports(prev => {
+          const map = new Map<string, ResearchReport>();
+          prev.forEach(r => map.set(r.id, r));
+          cloudReports.value!.forEach(r => map.set(r.id, r));
+          const sorted = Array.from(map.values()).sort(
+            (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+          );
+          localStorage.setItem('psa_reports', JSON.stringify(sorted));
+          return sorted;
+        });
+      }
+
+      if (cloudSiteSettings.status === 'fulfilled' && cloudSiteSettings.value && cloudSiteSettings.value.length > 0) {
+        const remote = cloudSiteSettings.value[0];
+        if (remote) {
+          setSiteSettings(prev => {
+            const merged = { ...prev, ...remote };
+            localStorage.setItem('psa_site_settings', JSON.stringify(merged));
+            return merged;
+          });
+        }
+      }
+
+      if (cloudAnnouncements.status === 'fulfilled' && cloudAnnouncements.value && cloudAnnouncements.value.length > 0) {
+        setAnnouncements(prev => {
+          const map = new Map<string, Announcement>();
+          prev.forEach(a => map.set(a.id, a));
+          cloudAnnouncements.value!.forEach(a => map.set(a.id, a));
+          const sorted = Array.from(map.values()).sort(
+            (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+          );
+          localStorage.setItem('psa_announcements', JSON.stringify(sorted));
+          return sorted;
+        });
+      }
+
+      if (cloudVideos.status === 'fulfilled' && cloudVideos.value && cloudVideos.value.length > 0) {
+        setVideos(prev => {
+          const map = new Map<string, LearningVideo>();
+          prev.forEach(v => map.set(v.id, v));
+          cloudVideos.value!.forEach(v => map.set(v.id, v));
+          const sorted = Array.from(map.values()).sort(
+            (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+          );
+          localStorage.setItem('psa_videos', JSON.stringify(sorted));
+          return sorted;
+        });
+      }
+
+      if (cloudContact.status === 'fulfilled' && cloudContact.value && cloudContact.value.length > 0) {
+        setContactSubmissions(prev => {
+          const map = new Map<string, ContactSubmission>();
+          prev.forEach(c => map.set(c.id, c));
+          cloudContact.value!.forEach(c => map.set(c.id, c));
+          const sorted = Array.from(map.values()).sort(
+            (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+          );
+          localStorage.setItem('psa_contact_submissions', JSON.stringify(sorted));
+          return sorted;
+        });
+      }
+
+      if (cloudStorage.status === 'fulfilled' && cloudStorage.value && cloudStorage.value.length > 0) {
+        setStorageFiles(prev => {
+          const map = new Map<string, StorageFile>();
+          prev.forEach(s => map.set(s.id, s));
+          cloudStorage.value!.forEach(s => map.set(s.id, s));
+          const sorted = Array.from(map.values()).sort(
+            (a, b) => new Date(b.uploadedAt).getTime() - new Date(a.uploadedAt).getTime()
+          );
+          localStorage.setItem('psa_storage_files', JSON.stringify(sorted));
+          return sorted;
         });
       }
     } catch (e) {
