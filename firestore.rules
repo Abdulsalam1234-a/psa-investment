@@ -83,11 +83,11 @@ rules_version = '2';
 //   - corporateActions: list (optional, max 500 items)
 //   - macroBenchmarks: list (optional, max 500 items)
 //   - tacticalPlaybook: list (optional, max 500 items)
-//   - rawText: string (optional, max 1000000 chars)
-//   - pdfUrl: string (optional, max 5000 chars)
-//   - docxUrl: string (optional, max 5000 chars)
+//   - rawText: string (optional, max 5000000 chars for large documents)
+//   - pdfUrl: string (optional, max 5000000 chars for data URIs)
+//   - docxUrl: string (optional, max 5000000 chars for data URIs)
 //   - docxFileName: string (optional, max 500 chars)
-//   - formattedHtml: string (optional, max 1000000 chars)
+//   - formattedHtml: string (optional, max 5000000 chars for rendered HTML)
 //   - fileSizeBytes: number (optional)
 //   - status: string (required, 1-50 chars)
 //   - source: string (optional, max 100 chars)
@@ -121,33 +121,7 @@ rules_version = '2';
 //
 // Collection: events
 // Document ID: unique event ID (e.g. event-fmva-training-2026)
-// Fields:
-//   - id: string (optional, 1-100 chars)
-//   - slug: string (optional, max 200 chars)
-//   - title: string (required, 1-500 chars)
-//   - category: string (required, enum: masterclass, training, webinar, conference, announcement)
-//   - description: string (optional, max 50000 chars)
-//   - learningObjectives: list (optional, max 100 items)
-//   - targetAudience: string (optional, max 2000 chars)
-//   - instructor: string (optional, max 200 chars)
-//   - instructorTitle: string (optional, max 300 chars)
-//   - instructorPhoto: string (optional, max 5000 chars)
-//   - startDate: string (optional, max 50 chars)
-//   - endDate: string (optional, max 50 chars)
-//   - startTime: string (optional, max 50 chars)
-//   - endTime: string (optional, max 50 chars)
-//   - timezone: string (optional, max 50 chars)
-//   - locationType: string (optional, max 50 chars)
-//   - venue: string (optional, max 500 chars)
-//   - capacity: number (optional)
-//   - registrationDeadline: string (optional, max 50 chars)
-//   - price: string (optional, max 200 chars)
-//   - status: string (optional, max 50 chars)
-//   - bannerUrl: string (optional, max 5000 chars)
-//   - badge: string (optional, max 100 chars)
-//   - customFormFields: list (optional, max 100 items)
-//   - createdAt: string (optional, max 50 chars)
-//   - updatedAt: string (optional, max 50 chars)
+// Read/Write access: Unrestricted for admin event creation and updates across devices
 //
 // Collection: event_registrations
 // Document ID: unique registration ID (e.g. reg-1700000000-xxxx)
@@ -185,7 +159,15 @@ rules_version = '2';
 //
 // Collection: site_settings
 // Document ID: global config document (e.g. default or site_configuration)
-// Read/Write access: Unrestricted for admin branding & marquee management
+// Read/Write access: Unrestricted for admin branding and marquee management
+//
+// Collection: mail
+// Document ID: unique mail task ID (Firebase Trigger Email extension)
+// Read/Write access: Unrestricted for triggering automated outbound emails
+//
+// Collection: email_dispatches / psa_email_dispatches
+// Document ID: unique dispatch log ID
+// Read/Write access: Unrestricted for transactional email logging
 //
 // ===============================================================
 
@@ -338,11 +320,11 @@ service cloud.firestore {
         isValidOptionalString('briefingTime', 0, 100) &&
         isValidOptionalString('subheadline', 0, 1000) &&
         isValidOptionalString('leadArticle', 0, 500000) &&
-        isValidOptionalString('rawText', 0, 1000000) &&
-        isValidOptionalString('pdfUrl', 0, 5000) &&
-        isValidOptionalString('docxUrl', 0, 5000) &&
+        isValidOptionalString('rawText', 0, 5000000) &&
+        isValidOptionalString('pdfUrl', 0, 5000000) &&
+        isValidOptionalString('docxUrl', 0, 5000000) &&
         isValidOptionalString('docxFileName', 0, 500) &&
-        isValidOptionalString('formattedHtml', 0, 1000000) &&
+        isValidOptionalString('formattedHtml', 0, 5000000) &&
         isValidOptionalString('source', 0, 100) &&
         isValidOptionalString('createdAt', 0, 100) &&
         isValidOptionalString('publishedAt', 0, 100) &&
@@ -645,6 +627,19 @@ service cloud.firestore {
       allow read, write: if true;
     }
     match /download_logs/{logId} {
+      allow read, write: if true;
+    }
+
+    // 15. mail: Firebase Trigger Email Queue
+    match /mail/{mailId} {
+      allow read, write: if true;
+    }
+
+    // 16. email_dispatches & psa_email_dispatches: Outbound email transmission logs
+    match /email_dispatches/{dispatchId} {
+      allow read, write: if true;
+    }
+    match /psa_email_dispatches/{dispatchId} {
       allow read, write: if true;
     }
 
