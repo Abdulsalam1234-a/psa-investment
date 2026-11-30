@@ -28,7 +28,8 @@ import {
   FileText,
   Mail,
   FileSpreadsheet,
-  RefreshCw
+  RefreshCw,
+  Lock
 } from 'lucide-react';
 import { EventProgram, EventCategory, EventRegistration, FormFieldDefinition } from '../types';
 import { useData } from '../context/DataContext';
@@ -257,9 +258,12 @@ export const Events: React.FC<EventsProps> = ({
     return () => clearInterval(interval);
   }, [targetDate]);
 
-  // Filtered Events
+  // Filtered Events: strictly active programs only for public visitors
   const filteredEvents = useMemo(() => {
     return events.filter(e => {
+      if (e.status === 'closed' || e.status === 'archived' || e.status === 'completed') {
+        return false;
+      }
       const matchesCategory = selectedCategory === 'all' || e.category === selectedCategory;
       const matchesSearch =
         e.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -282,6 +286,12 @@ export const Events: React.FC<EventsProps> = ({
     e.preventDefault();
     const target = eventToRegister || selectedEventForRegister || currentEvent;
     if (!target) return;
+
+    if (target.status === 'closed' || target.status === 'archived' || target.status === 'completed') {
+      setRegError('Registration for this program has concluded and is closed.');
+      setIsSubmitting(false);
+      return;
+    }
 
     setRegError(null);
     setIsSubmitting(true);
@@ -784,6 +794,32 @@ export const Events: React.FC<EventsProps> = ({
                           className="w-full py-2 text-slate-500 hover:text-slate-800 font-semibold text-xs cursor-pointer"
                         >
                           Register Another Participant
+                        </button>
+                      </div>
+                    </div>
+                  ) : currentEvent.status === 'closed' || currentEvent.status === 'archived' || currentEvent.status === 'completed' ? (
+                    /* Closed / Archived Program Notice */
+                    <div className="p-8 text-center space-y-4 bg-slate-50 border border-slate-200 rounded-2xl">
+                      <div className="w-12 h-12 rounded-full bg-amber-100 text-amber-900 mx-auto flex items-center justify-center font-bold">
+                        <Lock className="w-6 h-6 text-amber-700" />
+                      </div>
+                      <div>
+                        <h3 className="font-serif font-black text-lg text-[#0A1F44]">
+                          Program Enrollment Concluded
+                        </h3>
+                        <p className="text-xs text-slate-500 max-w-sm mx-auto mt-1 leading-relaxed">
+                          The registration timeframe for this program has officially elapsed and the event has been archived. Public enrollment is closed.
+                        </p>
+                      </div>
+                      <div className="pt-2">
+                        <button
+                          onClick={() => {
+                            if (onNavigateEvent) onNavigateEvent(undefined);
+                            window.scrollTo({ top: 0, behavior: 'smooth' });
+                          }}
+                          className="px-4 py-2 bg-[#0A1F44] hover:bg-[#13306B] text-[#C9A84C] font-bold text-xs rounded-xl shadow-xs cursor-pointer transition-all"
+                        >
+                          Explore Active Programs
                         </button>
                       </div>
                     </div>

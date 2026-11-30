@@ -392,7 +392,7 @@ export interface EventProgram {
   capacity: number;
   registrationDeadline: string;
   price: string;
-  status: 'upcoming' | 'ongoing' | 'completed' | 'cancelled';
+  status: 'upcoming' | 'ongoing' | 'completed' | 'cancelled' | 'closed' | 'archived';
   bannerUrl?: string;
   badge?: string;
   customFormFields: FormFieldDefinition[];

@@ -30,6 +30,7 @@ const ALLOWED_TABLES = new Set([
   'resource_comments',
   'google_ads_config',
   'download_logs',
+  'services',
   'mail',
   'psa_briefings',
   'psa_dossiers',
@@ -53,6 +54,7 @@ const ALLOWED_TABLES = new Set([
   'psa_staff_members',
   'psa_resource_comments',
   'psa_google_ads_config',
+  'psa_services',
   'psa_download_logs'
 ]);
 

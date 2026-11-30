@@ -22,6 +22,9 @@ import {
   Eye,
   Check,
   RefreshCw,
+  Lock,
+  Unlock,
+  Archive,
   X
 } from 'lucide-react';
 import { useData } from '../context/DataContext';
@@ -68,6 +71,25 @@ export const AdminEventsDesk: React.FC = () => {
   const [selectedEventId, setSelectedEventId] = useState<string>(
     events[0]?.id || 'evt-fmva-2026'
   );
+
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'closed'>('all');
+
+  const handleToggleEventStatus = async (ev: EventProgram, targetStatus: 'upcoming' | 'closed') => {
+    try {
+      const updated: EventProgram = {
+        ...ev,
+        status: targetStatus
+      };
+      await saveEvent(updated);
+      showToast(
+        targetStatus === 'closed'
+          ? `Program "${ev.title}" closed and archived. Public enrollment blocked.`
+          : `Program "${ev.title}" re-opened for public enrollment.`
+      );
+    } catch {
+      showToast('Status update failed. Please retry.');
+    }
+  };
 
   // Modal states
   const [isEditorOpen, setIsEditorOpen] = useState(false);
@@ -297,11 +319,49 @@ export const AdminEventsDesk: React.FC = () => {
 
       {/* PROGRAMS LIST TABLE */}
       <div className="bg-white rounded-3xl border border-slate-200/90 shadow-xs overflow-hidden">
-        <div className="p-6 border-b border-slate-100 flex items-center justify-between">
-          <h3 className="font-serif font-bold text-lg text-[#0A1F44]">
-            Active & Scheduled Programs ({events.length})
-          </h3>
-          <span className="text-xs text-slate-400">Official curriculum catalog</span>
+        <div className="p-6 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <h3 className="font-serif font-bold text-lg text-[#0A1F44]">
+              Program Catalog & Lifecycles ({events.length})
+            </h3>
+            <span className="text-xs text-slate-400">
+              Manage live enrollment, schedule masterclasses, or archive concluded events
+            </span>
+          </div>
+
+          {/* STATUS FILTER PILLS */}
+          <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
+            <button
+              onClick={() => setStatusFilter('all')}
+              className={`px-3 py-1.5 text-xs font-bold rounded-lg cursor-pointer transition-colors ${
+                statusFilter === 'all'
+                  ? 'bg-white text-[#0A1F44] shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              All ({events.length})
+            </button>
+            <button
+              onClick={() => setStatusFilter('active')}
+              className={`px-3 py-1.5 text-xs font-bold rounded-lg cursor-pointer transition-colors ${
+                statusFilter === 'active'
+                  ? 'bg-emerald-600 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-emerald-700'
+              }`}
+            >
+              Active & Open ({events.filter(e => e.status === 'upcoming' || e.status === 'ongoing').length})
+            </button>
+            <button
+              onClick={() => setStatusFilter('closed')}
+              className={`px-3 py-1.5 text-xs font-bold rounded-lg cursor-pointer transition-colors ${
+                statusFilter === 'closed'
+                  ? 'bg-amber-700 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-amber-800'
+              }`}
+            >
+              Closed & Archived ({events.filter(e => e.status === 'closed' || e.status === 'archived' || e.status === 'completed').length})
+            </button>
+          </div>
         </div>
 
         <div className="overflow-x-auto">
@@ -319,20 +379,30 @@ export const AdminEventsDesk: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {events.map(ev => {
+              {events
+                .filter(ev => {
+                  if (statusFilter === 'active') return ev.status === 'upcoming' || ev.status === 'ongoing';
+                  if (statusFilter === 'closed') return ev.status === 'closed' || ev.status === 'archived' || ev.status === 'completed';
+                  return true;
+                })
+                .map(ev => {
                 const count = eventRegistrations.filter(r =>
                   r.eventId === ev.id ||
                   (ev.slug && r.eventId === ev.slug) ||
                   (ev.title && r.eventTitle === ev.title)
                 ).length;
                 const isSelected = selectedEventId === ev.id;
+                const isClosed = ev.status === 'closed' || ev.status === 'archived' || ev.status === 'completed';
                 return (
                   <tr
                     key={ev.id}
                     className={`hover:bg-slate-50 transition-colors ${isSelected ? 'bg-amber-50/40' : ''}`}
                   >
                     <td className="py-3 px-4">
-                      <div className="font-bold text-[#0A1F44] text-xs">{ev.title}</div>
+                      <div className="font-bold text-[#0A1F44] text-xs flex items-center gap-1.5">
+                        {isClosed && <Lock className="w-3.5 h-3.5 text-amber-600 shrink-0" />}
+                        <span>{ev.title}</span>
+                      </div>
                       <div className="text-[10px] text-slate-400">{ev.instructor}</div>
                     </td>
                     <td className="py-3 px-4">
@@ -360,18 +430,19 @@ export const AdminEventsDesk: React.FC = () => {
                     </td>
                     <td className="py-3 px-4">
                       <span
-                        className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
+                        className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider inline-flex items-center gap-1 ${
                           ev.status === 'upcoming'
                             ? 'bg-emerald-100 text-emerald-800'
                             : ev.status === 'ongoing'
-                            ? 'bg-amber-100 text-amber-800'
-                            : 'bg-slate-100 text-slate-600'
+                            ? 'bg-blue-100 text-blue-800'
+                            : 'bg-rose-100 text-rose-800'
                         }`}
                       >
-                        {ev.status}
+                        {isClosed && <Lock className="w-2.5 h-2.5" />}
+                        <span>{ev.status}</span>
                       </span>
                     </td>
-                    <td className="py-3 px-4 text-right space-x-2">
+                    <td className="py-3 px-4 text-right space-x-1.5">
                       <button
                         onClick={() => setSelectedEventId(ev.id)}
                         className={`px-2.5 py-1 text-[11px] font-bold rounded-lg border cursor-pointer transition-colors ${
@@ -382,6 +453,36 @@ export const AdminEventsDesk: React.FC = () => {
                       >
                         View Responses
                       </button>
+
+                      {/* QUICK CLOSE & ARCHIVE / RE-OPEN TOGGLE */}
+                      {!isClosed ? (
+                        <button
+                          onClick={() => {
+                            if (confirm(`Close and archive "${ev.title}"? Public visitors will no longer be able to view or enroll in this program.`)) {
+                              handleToggleEventStatus(ev, 'closed');
+                            }
+                          }}
+                          className="px-2 py-1 text-[11px] font-bold rounded-lg border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 cursor-pointer inline-flex items-center gap-1"
+                          title="Close enrollment & archive program (super admin still retains attendee ledger)"
+                        >
+                          <Lock className="w-3 h-3 text-amber-700" />
+                          <span>Close</span>
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() => {
+                            if (confirm(`Re-open "${ev.title}" for public enrollment?`)) {
+                              handleToggleEventStatus(ev, 'upcoming');
+                            }
+                          }}
+                          className="px-2 py-1 text-[11px] font-bold rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 cursor-pointer inline-flex items-center gap-1"
+                          title="Re-open program for public registration"
+                        >
+                          <Unlock className="w-3 h-3 text-emerald-700" />
+                          <span>Re-open</span>
+                        </button>
+                      )}
+
                       <button
                         onClick={() => handleOpenEditModal(ev)}
                         className="p-1.5 text-slate-500 hover:text-[#0A1F44] rounded hover:bg-slate-100 cursor-pointer"
@@ -700,6 +801,22 @@ export const AdminEventsDesk: React.FC = () => {
                       <option value="training">Training Workshop</option>
                       <option value="webinar">Webinar</option>
                       <option value="conference">Summit / Conference</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Program Status & Visibility *
+                    </label>
+                    <select
+                      value={editingEvent.status || 'upcoming'}
+                      onChange={e => setEditingEvent({ ...editingEvent, status: e.target.value as any })}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 outline-none focus:border-[#C9A84C] focus:bg-white cursor-pointer font-semibold"
+                    >
+                      <option value="upcoming">Upcoming (Open for Enrollment)</option>
+                      <option value="ongoing">Ongoing (Active Session)</option>
+                      <option value="closed">Closed & Archived (Public Hidden)</option>
+                      <option value="archived">Archived (Public Hidden)</option>
                     </select>
                   </div>
 

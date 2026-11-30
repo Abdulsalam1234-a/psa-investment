@@ -45,6 +45,9 @@ import { useData } from '../context/DataContext';
 import { Member, ResearchReport, LearningVideo, StorageFile, StaffMember, StaffRole } from '../types';
 import { ChronicleAdminDesk } from '../components/ChronicleAdminDesk';
 import { AdminEventsDesk } from '../components/AdminEventsDesk';
+import { AdminDossiersDesk } from '../components/AdminDossiersDesk';
+import { AdminBriefingsDesk } from '../components/AdminBriefingsDesk';
+import { AdminServicesDesk } from '../components/AdminServicesDesk';
 import { AdminAdsDesk } from '../components/AdminAdsDesk';
 import { AdminBrandingDesk } from '../components/AdminBrandingDesk';
 import { AdminDatabaseDesk } from '../components/AdminDatabaseDesk';
@@ -94,7 +97,7 @@ export const AdminPanel: React.FC = () => {
   } = useData();
 
   const [activeAdminTab, setActiveAdminTab] = useState<
-    'analytics' | 'chronicle' | 'events' | 'ads' | 'branding' | 'database' | 'members' | 'staff' | 'reports' | 'videos' | 'contacts' | 'emails' | 'storage' | 'profile' | 'security'
+    'analytics' | 'chronicle' | 'dossiers' | 'briefings' | 'events' | 'services' | 'ads' | 'branding' | 'database' | 'members' | 'staff' | 'reports' | 'videos' | 'contacts' | 'emails' | 'storage' | 'profile' | 'security'
   >('analytics');
 
   // Security & Injection Firewall state
@@ -363,6 +366,42 @@ export const AdminPanel: React.FC = () => {
           <span className="px-1.5 py-0.2 bg-[#C9A84C]/20 text-[#C9A84C] rounded-full text-[10px] font-bold">
             Auto
           </span>
+        </button>
+
+        <button
+          onClick={() => setActiveAdminTab('dossiers')}
+          className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+            activeAdminTab === 'dossiers'
+              ? 'bg-[#0A1F44] text-[#C9A84C]'
+              : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          <TrendingUp className="w-4 h-4 text-[#C9A84C]" />
+          <span>Equity Dossiers</span>
+        </button>
+
+        <button
+          onClick={() => setActiveAdminTab('briefings')}
+          className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+            activeAdminTab === 'briefings'
+              ? 'bg-[#0A1F44] text-[#C9A84C]'
+              : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          <Sparkles className="w-4 h-4 text-emerald-500" />
+          <span>Market Briefings</span>
+        </button>
+
+        <button
+          onClick={() => setActiveAdminTab('services')}
+          className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+            activeAdminTab === 'services'
+              ? 'bg-[#0A1F44] text-[#C9A84C]'
+              : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          <Briefcase className="w-4 h-4 text-[#C9A84C]" />
+          <span>Services We Render</span>
         </button>
 
         <button
@@ -652,6 +691,15 @@ export const AdminPanel: React.FC = () => {
 
       {/* Daily Chronicle Tab */}
       {activeAdminTab === 'chronicle' && <ChronicleAdminDesk />}
+
+      {/* Equity Valuation Dossiers Tab */}
+      {activeAdminTab === 'dossiers' && <AdminDossiersDesk />}
+
+      {/* Daily Market Briefings Tab */}
+      {activeAdminTab === 'briefings' && <AdminBriefingsDesk />}
+
+      {/* Advisory Services We Render Tab */}
+      {activeAdminTab === 'services' && <AdminServicesDesk />}
 
       {/* Events & Custom Form Builder Tab */}
       {activeAdminTab === 'events' && <AdminEventsDesk />}

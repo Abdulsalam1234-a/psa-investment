@@ -144,6 +144,8 @@ interface DataContextType {
   deleteAnnouncement: (id: string) => Promise<void>;
   dismissAnnouncement: (id: string) => void;
   updateGoogleAdsConfig: (config: Partial<GoogleAdsConfig>) => void;
+  saveService: (service: Partial<ServiceItem>) => Promise<ServiceItem>;
+  deleteService: (id: string) => Promise<void>;
   exportEventRegistrationsToCsv: (eventId?: string) => void;
   deleteEventRegistration: (id: string) => Promise<boolean>;
   triggerEventBroadcast: (eventId: string, channels: { email: boolean; whatsapp: boolean }) => Promise<{ emailsSent: number; whatsappUrl: string }>;
@@ -173,7 +175,22 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return saved ? JSON.parse(saved) : [];
   });
 
-  const [services] = useState<ServiceItem[]>(INITIAL_SERVICES);
+  const [services, setServices] = useState<ServiceItem[]>(() => {
+    try {
+      const saved = localStorage.getItem('psa_services');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {
+      // fallback
+    }
+    return INITIAL_SERVICES;
+  });
+
+  useEffect(() => {
+    localStorage.setItem('psa_services', JSON.stringify(services));
+  }, [services]);
 
   const [contactSubmissions, setContactSubmissions] = useState<ContactSubmission[]>(() => {
     const saved = localStorage.getItem('psa_contact_submissions');
@@ -1582,6 +1599,68 @@ https://psainvestment.com.ng`;
     );
   };
 
+  const saveService = async (serviceData: Partial<ServiceItem>): Promise<ServiceItem> => {
+    const isNew = !serviceData.id || serviceData.id.startsWith('temp-');
+    const id = isNew ? `svc-${Date.now()}` : serviceData.id!;
+    const slug = serviceData.slug || serviceData.title?.toLowerCase().replace(/[^a-z0-9]+/g, '-') || `service-${Date.now()}`;
+
+    const newService: ServiceItem = {
+      id,
+      title: serviceData.title || 'Untitled Advisory Service',
+      slug,
+      shortDescription: serviceData.shortDescription || '',
+      fullDescription: serviceData.fullDescription || '',
+      icon: serviceData.icon || 'Sparkles',
+      order: serviceData.order ?? (services.length + 1),
+      highlights: serviceData.highlights || []
+    };
+
+    setServices(prev => {
+      const exists = prev.some(s => s.id === id);
+      const updated = exists ? prev.map(s => s.id === id ? newService : s) : [...prev, newService];
+      localStorage.setItem('psa_services', JSON.stringify(updated));
+      return updated;
+    });
+
+    try {
+      await syncRecordToCloud('psa_services', newService);
+    } catch (err) {
+      console.warn('Cloud sync error for service:', err);
+    }
+
+    logSecurityEvent(
+      isNew ? 'Service Created' : 'Service Updated',
+      'Services Desk',
+      'admin_action',
+      `Service: "${newService.title}" (${newService.id})`,
+      'low'
+    );
+
+    return newService;
+  };
+
+  const deleteService = async (id: string): Promise<void> => {
+    setServices(prev => {
+      const updated = prev.filter(s => s.id !== id);
+      localStorage.setItem('psa_services', JSON.stringify(updated));
+      return updated;
+    });
+
+    try {
+      await deleteRecordFromCloud('psa_services', id);
+    } catch (err) {
+      console.warn('Cloud delete error for service:', err);
+    }
+
+    logSecurityEvent(
+      'Service Deleted',
+      'Services Desk',
+      'admin_action',
+      `Deleted service ID: ${id}`,
+      'low'
+    );
+  };
+
   const deleteEventRegistration = async (id: string): Promise<boolean> => {
     // Strict Access Control: only authenticated Super Admin can delete attendee records
     const isSuperAdminAuthed = typeof window !== 'undefined' && Boolean(
@@ -1857,6 +1936,7 @@ https://psainvestment.com.ng`;
         cloudAnnouncements,
         cloudVideos,
         cloudContact,
+        cloudServices,
         cloudStorage
       ] = await Promise.allSettled([
         fetchTableFromCloud<ChronicleEdition>('psa_chronicles'),
@@ -1870,6 +1950,7 @@ https://psainvestment.com.ng`;
         fetchTableFromCloud<Announcement>('psa_announcements'),
         fetchTableFromCloud<LearningVideo>('psa_videos'),
         fetchTableFromCloud<ContactSubmission>('psa_contact_submissions'),
+        fetchTableFromCloud<ServiceItem>('psa_services'),
         fetchTableFromCloud<StorageFile>('psa_storage_files')
       ]);
 
@@ -1958,6 +2039,12 @@ https://psainvestment.com.ng`;
         );
         setContactSubmissions(sorted);
         localStorage.setItem('psa_contact_submissions', JSON.stringify(sorted));
+      }
+
+      if (cloudServices.status === 'fulfilled' && Array.isArray(cloudServices.value) && cloudServices.value.length > 0) {
+        const sorted = [...cloudServices.value].sort((a, b) => (a.order || 0) - (b.order || 0));
+        setServices(sorted);
+        localStorage.setItem('psa_services', JSON.stringify(sorted));
       }
 
       if (cloudStorage.status === 'fulfilled' && Array.isArray(cloudStorage.value)) {
@@ -2051,6 +2138,8 @@ https://psainvestment.com.ng`;
         deleteAnnouncement,
         dismissAnnouncement,
         updateGoogleAdsConfig,
+        saveService,
+        deleteService,
         updateSiteSettings,
         registerMemberDirectly,
         getPublicViews,

@@ -376,8 +376,9 @@ export const fetchTableFromCloud = async <T = any>(
       reqHeaders['x-admin-key'] = adminKey;
     }
 
+    const adminParam = adminKey ? `&adminKey=${encodeURIComponent(adminKey)}` : '';
     const apiRes = await fetch(
-      `/api/database?table=${encodeURIComponent(tableName)}&provider=${encodeURIComponent(config.provider)}&_t=${Date.now()}`,
+      `/api/database?table=${encodeURIComponent(tableName)}&provider=${encodeURIComponent(config.provider)}${adminParam}&_t=${Date.now()}`,
       {
         cache: 'no-store',
         headers: reqHeaders
@@ -553,7 +554,8 @@ export const deleteRecordFromCloud = async (
       reqHeaders['x-admin-key'] = adminKey;
     }
 
-    const apiRes = await fetch(`/api/database?table=${encodeURIComponent(tableName)}&id=${encodeURIComponent(id)}`, {
+    const adminParam = adminKey ? `&adminKey=${encodeURIComponent(adminKey)}` : '';
+    const apiRes = await fetch(`/api/database?table=${encodeURIComponent(tableName)}&id=${encodeURIComponent(id)}${adminParam}`, {
       method: 'DELETE',
       headers: reqHeaders
     });
@@ -619,6 +621,7 @@ export const exportCompleteDatabaseJson = (): string => {
     'psa_staff_members',
     'psa_resource_comments',
     'psa_site_settings',
+    'psa_services',
     'psa_google_ads_config'
   ];
 

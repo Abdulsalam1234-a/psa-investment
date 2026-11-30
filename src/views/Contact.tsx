@@ -15,7 +15,7 @@ import {
 import { useData } from '../context/DataContext';
 
 export const Contact: React.FC = () => {
-  const { services, submitContactForm, subscribeNewsletter } = useData();
+  const { services, submitContactForm, subscribeNewsletter, siteSettings } = useData();
 
   // Contact form state
   const [name, setName] = useState('');
@@ -134,7 +134,7 @@ export const Contact: React.FC = () => {
               <div className="space-y-4 pt-2">
                 {/* WhatsApp Channel */}
                 <a
-                  href="https://whatsapp.com/channel/0029Vb7oZ03D38CbwP1M8f0R"
+                  href={siteSettings.whatsappChannelUrl || "https://whatsapp.com/channel/0029Vb7oZ03D38CbwP1M8f0R"}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="p-4 rounded-2xl bg-[#0F2752] hover:bg-[#13306B] hover:border-[#C9A84C] group transition-all flex items-center justify-between cursor-pointer border border-slate-700 shadow-md"
@@ -164,19 +164,19 @@ export const Contact: React.FC = () => {
                     <div>
                       <div className="text-[10px] font-bold uppercase tracking-wider text-[#C9A84C]">Official Desk Email</div>
                       <a
-                        href="mailto:psainvestment.ng@gmail.com"
+                        href={`mailto:${siteSettings.officialEmail || 'psainvestment.ng@gmail.com'}`}
                         className="text-xs font-bold font-mono text-white hover:text-[#C9A84C] transition-colors break-all block"
                       >
-                        psainvestment.ng@gmail.com
+                        {siteSettings.officialEmail || 'psainvestment.ng@gmail.com'}
                       </a>
                     </div>
                     <div className="pt-1 border-t border-slate-700/60">
                       <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Chief Analyst / CEO Direct</div>
                       <a
-                        href="mailto:salamiabdullahi257@gmail.com"
+                        href={`mailto:${siteSettings.ceoEmail || 'salamiabdullahi257@gmail.com'}`}
                         className="text-xs font-bold font-mono text-slate-200 hover:text-[#C9A84C] transition-colors break-all block"
                       >
-                        salamiabdullahi257@gmail.com
+                        {siteSettings.ceoEmail || 'salamiabdullahi257@gmail.com'}
                       </a>
                     </div>
                   </div>
@@ -190,10 +190,10 @@ export const Contact: React.FC = () => {
                   <div>
                     <div className="text-xs font-bold uppercase tracking-wider text-[#C9A84C]">Direct & Desk Line</div>
                     <a
-                      href="tel:+2347068371295"
+                      href={`tel:${(siteSettings.officialPhone || '+234 706 837 1295').replace(/\s+/g, '')}`}
                       className="text-xs font-bold font-mono text-white hover:text-[#C9A84C] transition-colors block"
                     >
-                      +234 706 837 1295
+                      {siteSettings.officialPhone || '+234 706 837 1295'}
                     </a>
                   </div>
                 </div>
