@@ -39,6 +39,7 @@ export const AdminEventsDesk: React.FC = () => {
     eventRegistrations,
     saveEvent,
     deleteEvent,
+    deleteEventRegistration,
     exportEventRegistrationsToCsv,
     triggerEventBroadcast,
     refreshData,
@@ -430,7 +431,7 @@ export const AdminEventsDesk: React.FC = () => {
               </p>
             </div>
 
-            {/* EXCEL DOWNLOAD & BROADCAST BUTTONS */}
+            {/* EXCEL DOWNLOAD & CLOUD ACTIONS */}
             <div className="flex flex-wrap items-center gap-2.5">
               <button
                 onClick={handleManualRefresh}
@@ -444,20 +445,41 @@ export const AdminEventsDesk: React.FC = () => {
               <button
                 onClick={() => exportEventRegistrationsToCsv(selectedEvent.id)}
                 className="px-4 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-xl shadow-xs flex items-center gap-2 cursor-pointer transition-transform hover:scale-102"
+                title="Download this program's applicant records as an Excel spreadsheet (.csv)"
               >
                 <FileSpreadsheet className="w-4 h-4 text-emerald-200" />
-                <span>Download Responses in Excel (.csv)</span>
+                <span>Export Selected Program (Excel)</span>
+              </button>
+              <button
+                onClick={() => exportEventRegistrationsToCsv()}
+                className="px-4 py-2.5 bg-[#0A1F44] hover:bg-[#13306B] text-[#C9A84C] font-bold text-xs rounded-xl shadow-xs flex items-center gap-2 cursor-pointer transition-transform hover:scale-102"
+                title="Download all applicants across all events and masterclasses as an Excel spreadsheet (.csv)"
+              >
+                <FileSpreadsheet className="w-4 h-4 text-[#C9A84C]" />
+                <span>Export All Events (Excel)</span>
               </button>
             </div>
           </div>
 
           {/* ATTENDEES TABLE WITH DYNAMIC RESPONSES */}
           <div>
-            <div className="flex items-center justify-between mb-3">
-              <h4 className="text-xs font-bold text-[#0A1F44] uppercase tracking-wider">
-                Confirmed Attendee Ledger ({registrationsForSelected.length})
-              </h4>
-              <span className="text-[11px] text-slate-400">Live Server Database</span>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div>
+                <h4 className="text-xs font-bold text-[#0A1F44] uppercase tracking-wider">
+                  Confirmed Attendee Ledger ({registrationsForSelected.length})
+                </h4>
+                <div className="text-[11px] text-slate-500 mt-0.5">
+                  Excel export includes all custom question responses, timestamps, contact details, and ticket codes.
+                </div>
+              </div>
+              <div className="flex items-center gap-2 text-xs">
+                <span className="bg-slate-100 text-slate-700 font-bold px-2.5 py-1 rounded-lg">
+                  {new Set(registrationsForSelected.map(r => r.organization || 'Independent').filter(Boolean)).size} Organizations
+                </span>
+                <span className="text-[11px] font-mono text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded font-bold">
+                  Live Cloud Database
+                </span>
+              </div>
             </div>
 
             {registrationsForSelected.length === 0 ? (
@@ -476,11 +498,12 @@ export const AdminEventsDesk: React.FC = () => {
                       <th className="py-3 px-4">Organization / Title</th>
                       <th className="py-3 px-4">Custom Question Responses</th>
                       <th className="py-3 px-4">Registered At</th>
+                      <th className="py-3 px-4 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {registrationsForSelected.map(reg => (
-                      <tr key={reg.id} className="hover:bg-slate-50">
+                      <tr key={reg.id} className="hover:bg-slate-50 transition-colors">
                         <td className="py-3 px-4 font-mono font-bold text-[#0A1F44]">
                           {reg.ticketCode}
                         </td>
@@ -520,6 +543,24 @@ export const AdminEventsDesk: React.FC = () => {
                         </td>
                         <td className="py-3 px-4 font-mono text-slate-400 text-[10px] whitespace-nowrap">
                           {new Date(reg.registeredAt).toLocaleString()}
+                        </td>
+                        <td className="py-3 px-4 text-right">
+                          <button
+                            onClick={async () => {
+                              if (confirm(`Are you sure you want to delete registration for ${reg.fullName} (${reg.ticketCode})? This record will be permanently deleted from the cloud database.`)) {
+                                const success = await deleteEventRegistration(reg.id);
+                                if (success) {
+                                  showToast(`Registration for ${reg.fullName} deleted.`);
+                                } else {
+                                  showToast('Delete failed. Super Admin authorization required.');
+                                }
+                              }
+                            }}
+                            className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 cursor-pointer transition-colors"
+                            title={`Delete registration for ${reg.fullName} (Super Admin Only)`}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
                         </td>
                       </tr>
                     ))}

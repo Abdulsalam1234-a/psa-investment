@@ -545,8 +545,17 @@ export const deleteRecordFromCloud = async (
 
   // 1. Attempt secure serverless backend proxy first
   try {
+    const adminKey = typeof window !== 'undefined'
+      ? localStorage.getItem('psa_superadmin_auth') || ''
+      : '';
+    const reqHeaders: Record<string, string> = {};
+    if (adminKey) {
+      reqHeaders['x-admin-key'] = adminKey;
+    }
+
     const apiRes = await fetch(`/api/database?table=${encodeURIComponent(tableName)}&id=${encodeURIComponent(id)}`, {
-      method: 'DELETE'
+      method: 'DELETE',
+      headers: reqHeaders
     });
     if (apiRes.ok) {
       const json = await apiRes.json();

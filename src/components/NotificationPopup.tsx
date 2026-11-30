@@ -36,18 +36,35 @@ export const NotificationPopup: React.FC<NotificationPopupProps> = ({
     }
   }, [isOpenControlled]);
 
-  // Check for auto pop-up high priority announcement
+  // Check for auto pop-up high priority announcement - strictly once per browser session
   useEffect(() => {
+    // Check if any popup has already been shown during this browser session
+    const sessionSeen = typeof window !== 'undefined'
+      ? sessionStorage.getItem('psa_session_popup_shown')
+      : null;
+    if (sessionSeen) return;
+
     const pop = announcements.find(a => a.popupAlert && !a.dismissed);
     if (pop) {
       const dismissedIds = JSON.parse(localStorage.getItem('psa_dismissed_announcements') || '[]');
-      if (!dismissedIds.includes(pop.id)) {
-        // Show after a gentle 1.5 second delay on page load
-        const timer = setTimeout(() => {
-          setActiveAnnouncement(pop);
-        }, 1500);
-        return () => clearTimeout(timer);
+      if (dismissedIds.includes(pop.id)) return;
+
+      const perItemSeen = typeof window !== 'undefined'
+        ? sessionStorage.getItem(`psa_popup_seen_${pop.id}`)
+        : null;
+      if (perItemSeen) return;
+
+      // Mark immediately in session storage so subsequent re-renders, link clicks, or page transitions in this session never trigger it again
+      if (typeof window !== 'undefined') {
+        sessionStorage.setItem('psa_session_popup_shown', 'true');
+        sessionStorage.setItem(`psa_popup_seen_${pop.id}`, 'true');
       }
+
+      // Show after a gentle 1.5 second delay on initial session visit
+      const timer = setTimeout(() => {
+        setActiveAnnouncement(pop);
+      }, 1500);
+      return () => clearTimeout(timer);
     }
   }, [announcements]);
 
@@ -71,6 +88,10 @@ export const NotificationPopup: React.FC<NotificationPopupProps> = ({
   }, [activeAnnouncement, showDrawer, onCloseControlled]);
 
   const handleDismissAlert = (id: string) => {
+    if (typeof window !== 'undefined') {
+      sessionStorage.setItem('psa_session_popup_shown', 'true');
+      sessionStorage.setItem(`psa_popup_seen_${id}`, 'true');
+    }
     dismissAnnouncement(id);
     setActiveAnnouncement(null);
   };

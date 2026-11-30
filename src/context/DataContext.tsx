@@ -145,6 +145,7 @@ interface DataContextType {
   dismissAnnouncement: (id: string) => void;
   updateGoogleAdsConfig: (config: Partial<GoogleAdsConfig>) => void;
   exportEventRegistrationsToCsv: (eventId?: string) => void;
+  deleteEventRegistration: (id: string) => Promise<boolean>;
   triggerEventBroadcast: (eventId: string, channels: { email: boolean; whatsapp: boolean }) => Promise<{ emailsSent: number; whatsappUrl: string }>;
   updateSiteSettings: (settings: Partial<SiteSettings>) => Promise<void>;
   registerMemberDirectly: (member: Member) => Promise<void>;
@@ -1555,6 +1556,19 @@ https://psainvestment.com.ng`;
 
   const dismissAnnouncement = (id: string) => {
     setAnnouncements(prev => prev.map(a => a.id === id ? { ...a, dismissed: true } : a));
+    try {
+      const dismissed = JSON.parse(localStorage.getItem('psa_dismissed_announcements') || '[]');
+      if (!dismissed.includes(id)) {
+        dismissed.push(id);
+        localStorage.setItem('psa_dismissed_announcements', JSON.stringify(dismissed));
+      }
+      if (typeof window !== 'undefined') {
+        sessionStorage.setItem('psa_session_popup_shown', 'true');
+        sessionStorage.setItem(`psa_popup_seen_${id}`, 'true');
+      }
+    } catch {
+      // ignore storage errors
+    }
   };
 
   const updateGoogleAdsConfig = (config: Partial<GoogleAdsConfig>) => {
@@ -1566,6 +1580,38 @@ https://psainvestment.com.ng`;
       `Google Ads status: ${config.enabled ? 'Enabled' : 'Disabled'}.`,
       'low'
     );
+  };
+
+  const deleteEventRegistration = async (id: string): Promise<boolean> => {
+    // Strict Access Control: only authenticated Super Admin can delete attendee records
+    const isSuperAdminAuthed = typeof window !== 'undefined' && Boolean(
+      localStorage.getItem('psa_superadmin_auth') ||
+      localStorage.getItem('psa_admin_token') ||
+      (() => {
+        try {
+          const u = JSON.parse(localStorage.getItem('psa_auth_user') || '{}');
+          return u?.roleType === 'super_admin' || u?.staffRole === 'admin';
+        } catch { return false; }
+      })()
+    );
+
+    if (!isSuperAdminAuthed) {
+      console.warn('Unauthorized delete attempt blocked: only Super Admin can delete registrations.');
+      return false;
+    }
+
+    setEventRegistrations(prev => {
+      const updated = prev.filter(r => r.id !== id);
+      localStorage.setItem('psa_event_registrations', JSON.stringify(updated));
+      return updated;
+    });
+
+    try {
+      await deleteRecordFromCloud('psa_event_registrations', id);
+    } catch (err) {
+      console.warn('Cloud delete error for event registration:', err);
+    }
+    return true;
   };
 
   const exportEventRegistrationsToCsv = (eventId?: string) => {
@@ -1607,16 +1653,20 @@ https://psainvestment.com.ng`;
     const headers = [
       'Ticket Code',
       'Full Name',
-      'Email',
-      'Phone',
-      'Event / Program',
-      'Organization / Institution',
+      'Email Address',
+      'Phone Number',
+      'Event / Program Title',
+      'Event ID',
+      'Institution / Organization',
       'Role / Level',
       'Selected Proficiency Track',
       'Primary Learning Goal',
-      'Registration Date',
+      'Registration Date (WAT)',
+      'Registration Date (ISO)',
       'Status',
-      'Additional Responses'
+      'Record ID',
+      'Confirmation Email Subject',
+      'Additional Questions & Answers'
     ];
 
     const rows = regs.map(r => {
@@ -1635,12 +1685,16 @@ https://psainvestment.com.ng`;
         `"${(r.email || '').replace(/"/g, '""')}"`,
         `"${(r.phone || '').replace(/"/g, '""')}"`,
         `"${(r.eventTitle || '').replace(/"/g, '""')}"`,
+        `"${(r.eventId || '').replace(/"/g, '""')}"`,
         `"${org.replace(/"/g, '""')}"`,
         `"${role.replace(/"/g, '""')}"`,
         `"${String(track).replace(/"/g, '""')}"`,
         `"${String(goal).replace(/"/g, '""')}"`,
         `"${new Date(r.registeredAt).toLocaleString()}"`,
+        `"${r.registeredAt || ''}"`,
         `"${r.status || 'confirmed'}"`,
+        `"${(r.id || '').replace(/"/g, '""')}"`,
+        `"${(r.confirmationEmailSubject || '').replace(/"/g, '""')}"`,
         `"${extraResponses.replace(/"/g, '""')}"`
       ];
 
@@ -2003,6 +2057,7 @@ https://psainvestment.com.ng`;
         getPublicDownloads,
         logUserActivity,
         exportEventRegistrationsToCsv,
+        deleteEventRegistration,
         triggerEventBroadcast,
         refreshData
       }}
