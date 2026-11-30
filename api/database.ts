@@ -23,6 +23,14 @@ const ALLOWED_TABLES = new Set([
   'subscriber_leads',
   'announcements',
   'videos',
+  'market_briefings',
+  'equity_dossiers',
+  'email_dispatches',
+  'staff_members',
+  'resource_comments',
+  'google_ads_config',
+  'download_logs',
+  'mail',
   'psa_briefings',
   'psa_dossiers',
   'psa_chronicles',
@@ -38,7 +46,14 @@ const ALLOWED_TABLES = new Set([
   'psa_newsletter_subscribers',
   'psa_subscriber_leads',
   'psa_announcements',
-  'psa_videos'
+  'psa_videos',
+  'psa_market_briefings',
+  'psa_equity_dossiers',
+  'psa_email_dispatches',
+  'psa_staff_members',
+  'psa_resource_comments',
+  'psa_google_ads_config',
+  'psa_download_logs'
 ]);
 
 function normalizeCollection(rawTable: string): string {
@@ -63,7 +78,11 @@ function toFirestoreFields(obj: Record<string, any>): Record<string, any> {
         fields[key] = { doubleValue: val };
       }
     } else if (typeof val === 'string') {
-      fields[key] = { stringValue: val };
+      if ((key === 'docxUrl' || key === 'pdfUrl') && val.startsWith('data:') && val.length > 2000) {
+        fields[key] = { stringValue: `/transcripts/${obj.slug || 'PSA-Financial-Chronicle'}.docx` };
+      } else {
+        fields[key] = { stringValue: val };
+      }
     } else if (Array.isArray(val)) {
       fields[key] = {
         arrayValue: {
@@ -223,6 +242,7 @@ export default async function handler(req: any, res: any) {
     if (isFirebase) {
       try {
         let syncedCount = 0;
+        let lastError = null;
         for (const item of payload) {
           const docId = item.id || item.slug || item.uid || `doc_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
           const docEndpoint = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(fbProject)}/databases/(default)/documents/${encodeURIComponent(cleanTable)}/${encodeURIComponent(docId)}?key=${encodeURIComponent(fbApiKey)}`;
@@ -232,7 +252,16 @@ export default async function handler(req: any, res: any) {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ fields })
           });
-          if (patchRes.ok) syncedCount++;
+          if (patchRes.ok) {
+            syncedCount++;
+          } else {
+            const errText = await patchRes.text();
+            console.error(`Firestore write error for ${cleanTable}/${docId}:`, errText);
+            lastError = errText;
+          }
+        }
+        if (syncedCount === 0 && payload.length > 0) {
+          return res.status(400).json({ success: false, table: cleanTable, error: lastError || 'Firestore write rejected.' });
         }
         return res.status(200).json({ success: true, table: cleanTable, insertedCount: syncedCount });
       } catch (err: any) {

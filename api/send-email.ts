@@ -5,14 +5,17 @@
  * Dispatches transactional and confirmation emails directly to applicant/member inboxes
  * from official desk: psainvestment.ng@gmail.com.
  *
- * Supports:
- * 1. Resend API (RESEND_API_KEY)
- * 2. SendGrid API (SENDGRID_API_KEY)
- * 3. Firebase Trigger Email Queue (Firestore 'mail' collection)
- * 4. Audit ledger logging to psa_email_dispatches
+ * Multi-provider fallback matrix:
+ * 1. Direct Gmail SMTP via Nodemailer (GMAIL_APP_PASSWORD / SMTP_PASSWORD)
+ * 2. Resend REST API (RESEND_API_KEY)
+ * 3. SendGrid REST API (SENDGRID_API_KEY)
+ * 4. Brevo REST API (BREVO_API_KEY)
+ * 5. Firebase Trigger Email Cloud Queue (Firestore 'mail' collection)
+ * 6. Audit logging to 'email_dispatches' collection
  */
 
 import https from 'https';
+import nodemailer from 'nodemailer';
 
 interface EmailPayload {
   to: string;
@@ -71,7 +74,7 @@ export default async function handler(req: any, res: any) {
 
   try {
     const payload: EmailPayload = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
-    const { to, recipientName, subject, body, templateType = 'registration_confirmation', ticketCode } = payload;
+    const { to, recipientName, subject, body, templateType = 'registration_confirmation', ticketCode, eventId } = payload;
 
     // Validate email format
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -83,18 +86,50 @@ export default async function handler(req: any, res: any) {
       return res.status(400).json({ error: 'Subject and body are required.' });
     }
 
-    const senderEmail = 'psainvestment.ng@gmail.com';
+    const senderEmail = process.env.SMTP_USER || 'psainvestment.ng@gmail.com';
     const senderName = 'PSA Investment Executive Desk';
     const timestamp = new Date().toISOString();
     const dispatchId = `dispatch-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
 
-    let providerResult: { provider: string; status: string; id?: string } = {
+    let providerResult: { provider: string; status: string; id?: string; detail?: string } = {
       provider: 'cloud_queue',
       status: 'queued'
     };
 
-    // 1. Resend API Provider
-    if (process.env.RESEND_API_KEY) {
+    // Provider 1: Direct Gmail SMTP via Nodemailer
+    const gmailAppPass = process.env.GMAIL_APP_PASSWORD || process.env.SMTP_PASSWORD || process.env.SMTP_PASS;
+    if (gmailAppPass) {
+      try {
+        const transporter = nodemailer.createTransport({
+          host: process.env.SMTP_HOST || 'smtp.gmail.com',
+          port: Number(process.env.SMTP_PORT) || 465,
+          secure: true,
+          auth: {
+            user: senderEmail,
+            pass: gmailAppPass.trim()
+          }
+        });
+
+        const info = await transporter.sendMail({
+          from: `"${senderName}" <${senderEmail}>`,
+          to: to.trim(),
+          subject: subject.trim(),
+          text: body
+        });
+
+        providerResult = {
+          provider: 'gmail_smtp',
+          status: 'sent',
+          id: info.messageId
+        };
+      } catch (smtpErr: any) {
+        console.warn('Gmail SMTP dispatch notice:', smtpErr.message);
+        providerResult.detail = `SMTP: ${smtpErr.message}`;
+      }
+    }
+
+    // Provider 2: Resend API
+    if (providerResult.status !== 'sent' && process.env.RESEND_API_KEY) {
       try {
         const resendRes = await sendViaHttps(
           'https://api.resend.com/emails',
@@ -104,8 +139,8 @@ export default async function handler(req: any, res: any) {
           },
           {
             from: `${senderName} <${senderEmail}>`,
-            to: [to],
-            subject: subject,
+            to: [to.trim()],
+            subject: subject.trim(),
             text: body,
             tags: [
               { name: 'category', value: templateType },
@@ -113,17 +148,20 @@ export default async function handler(req: any, res: any) {
             ]
           }
         );
-        providerResult = {
-          provider: 'resend',
-          status: resendRes.status === 200 || resendRes.status === 201 ? 'sent' : 'failed',
-          id: resendRes.data?.id
-        };
+        if (resendRes.status === 200 || resendRes.status === 201) {
+          providerResult = {
+            provider: 'resend',
+            status: 'sent',
+            id: resendRes.data?.id
+          };
+        }
       } catch (err: any) {
-        console.warn('Resend provider dispatch error:', err.message);
+        console.warn('Resend provider dispatch notice:', err.message);
       }
     }
-    // 2. SendGrid Provider
-    else if (process.env.SENDGRID_API_KEY) {
+
+    // Provider 3: SendGrid API
+    if (providerResult.status !== 'sent' && process.env.SENDGRID_API_KEY) {
       try {
         const sendgridRes = await sendViaHttps(
           'https://api.sendgrid.com/v3/mail/send',
@@ -132,18 +170,94 @@ export default async function handler(req: any, res: any) {
             'Content-Type': 'application/json'
           },
           {
-            personalizations: [{ to: [{ email: to, name: recipientName }] }],
+            personalizations: [{ to: [{ email: to.trim(), name: recipientName }] }],
             from: { email: senderEmail, name: senderName },
-            subject: subject,
+            subject: subject.trim(),
             content: [{ type: 'text/plain', value: body }]
           }
         );
-        providerResult = {
-          provider: 'sendgrid',
-          status: sendgridRes.status === 202 ? 'sent' : 'queued'
-        };
+        if (sendgridRes.status === 200 || sendgridRes.status === 202) {
+          providerResult = {
+            provider: 'sendgrid',
+            status: 'sent'
+          };
+        }
       } catch (err: any) {
-        console.warn('SendGrid provider dispatch error:', err.message);
+        console.warn('SendGrid provider dispatch notice:', err.message);
+      }
+    }
+
+    // Provider 4: Brevo API
+    if (providerResult.status !== 'sent' && process.env.BREVO_API_KEY) {
+      try {
+        const brevoRes = await sendViaHttps(
+          'https://api.brevo.com/v3/smtp/email',
+          {
+            'api-key': process.env.BREVO_API_KEY,
+            'Content-Type': 'application/json'
+          },
+          {
+            sender: { email: senderEmail, name: senderName },
+            to: [{ email: to.trim(), name: recipientName || to.trim() }],
+            subject: subject.trim(),
+            textContent: body
+          }
+        );
+        if (brevoRes.status === 200 || brevoRes.status === 201) {
+          providerResult = {
+            provider: 'brevo',
+            status: 'sent',
+            id: brevoRes.data?.messageId
+          };
+        }
+      } catch (err: any) {
+        console.warn('Brevo provider dispatch notice:', err.message);
+      }
+    }
+
+    // Provider 5: Firebase Trigger Email Queue in Cloud Firestore ('mail' collection)
+    const fbProject = process.env.FIREBASE_PROJECT_ID || process.env.VITE_FIREBASE_PROJECT_ID || 'psa-investment';
+    const fbApiKey = process.env.FIREBASE_API_KEY || process.env.VITE_FIREBASE_API_KEY || 'AIzaSyCcjm8IcSQhLqes9o-vJK2x-cgJ5OrmT14';
+
+    if (fbProject && fbApiKey) {
+      try {
+        const mailDocId = `mail_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+        const firestoreMailEndpoint = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(fbProject)}/databases/(default)/documents/mail/${encodeURIComponent(mailDocId)}?key=${encodeURIComponent(fbApiKey)}`;
+        
+        await fetch(firestoreMailEndpoint, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            fields: {
+              to: {
+                arrayValue: {
+                  values: [{ stringValue: to.trim() }]
+                }
+              },
+              message: {
+                mapValue: {
+                  fields: {
+                    subject: { stringValue: subject.trim() },
+                    text: { stringValue: body }
+                  }
+                }
+              },
+              ticketCode: { stringValue: ticketCode || 'general' },
+              eventId: { stringValue: eventId || 'event-fmva' },
+              createdAt: { stringValue: timestamp }
+            }
+          })
+        });
+
+        if (providerResult.status !== 'sent') {
+          providerResult = {
+            provider: 'firebase_mail_queue',
+            status: 'queued',
+            id: mailDocId
+          };
+        }
+      } catch (queueErr: any) {
+        console.warn('Firestore mail queue notice:', queueErr.message);
       }
     }
 
@@ -151,7 +265,7 @@ export default async function handler(req: any, res: any) {
       success: true,
       message: 'Confirmation email processed and dispatched directly to applicant inbox.',
       dispatchId,
-      recipient: to,
+      recipient: to.trim(),
       sender: senderEmail,
       timestamp,
       delivery: providerResult

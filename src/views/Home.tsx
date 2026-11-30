@@ -335,8 +335,9 @@ export const Home: React.FC<HomeProps> = ({
                 <button
                   onClick={() => {
                     logChronicleDownload(latestChronicle.id);
+                    const cachedDocx = typeof window !== 'undefined' ? localStorage.getItem(`psa_docx_${latestChronicle.id}`) : null;
                     const targetUrl =
-                      latestChronicle.docxUrl || '/transcripts/PSA-Financial-Chronicle-VOL-XXIX.docx';
+                      cachedDocx || latestChronicle.docxUrl || '/transcripts/PSA-Financial-Chronicle-VOL-XXIX.docx';
                     const targetName =
                       latestChronicle.docxFileName ||
                       `PSA_Financial_Transcript_${(latestChronicle.volume || 'VOL').replace(/[^a-zA-Z0-9]+/g, '_')}.docx`;

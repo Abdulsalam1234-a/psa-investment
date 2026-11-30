@@ -1158,12 +1158,28 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }): Promise<ChronicleEdition> => {
     const parsed = parseRawChronicle(data.rawText);
     const now = new Date().toISOString();
+    const chronicleId = `chronicle-docx-${Date.now()}`;
+    const slug = (parsed.headline || data.docxFileName.replace(/\.docx$/i, '') || 'transcript')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .slice(0, 50);
+
+    // If data.docxUrl is a base64 data URI, cache it locally for immediate export and use clean relative transcript URL for cloud storage
+    const safeDocxUrl = (data.docxUrl && !data.docxUrl.startsWith('data:') && data.docxUrl.length < 2000)
+      ? data.docxUrl
+      : `/transcripts/${slug}.docx`;
+
+    if (data.docxUrl && data.docxUrl.startsWith('data:')) {
+      try {
+        localStorage.setItem(`psa_docx_${chronicleId}`, data.docxUrl);
+      } catch (e) {
+        console.warn('Local docx caching notice:', e);
+      }
+    }
+
     const newChronicle: ChronicleEdition = {
-      id: `chronicle-docx-${Date.now()}`,
-      slug: (parsed.headline || data.docxFileName.replace(/\.docx$/i, '') || 'transcript')
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .slice(0, 50),
+      id: chronicleId,
+      slug,
       title: parsed.title || 'THE PSA FINANCIAL CHRONICLE & TRANSCRIPTS',
       subtitle:
         parsed.subtitle ||
@@ -1196,7 +1212,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       macroBenchmarks: parsed.macroBenchmarks || [],
       tacticalPlaybook: parsed.tacticalPlaybook || [],
       rawText: data.rawText,
-      docxUrl: data.docxUrl,
+      docxUrl: safeDocxUrl,
       docxFileName: data.docxFileName,
       formattedHtml: sanitizeSafeHtml(data.formattedHtml),
       fileSizeBytes: data.fileSizeBytes,
@@ -1218,7 +1234,11 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const next = [newChronicle, ...prev];
       return next.sort((a, b) => new Date(b.publishedAt || b.createdAt).getTime() - new Date(a.publishedAt || a.createdAt).getTime());
     });
-    syncRecordToCloud('psa_chronicles', newChronicle).catch(e => console.warn(e));
+    try {
+      await syncRecordToCloud('psa_chronicles', newChronicle);
+    } catch (e) {
+      console.warn('Chronicle cloud sync notice:', e);
+    }
     return newChronicle;
   };
 
@@ -1322,22 +1342,27 @@ Thank you for registering for the PSA Investment (PSAI) FMVA Foundation Bootcamp
 • Primary Learning Goal: ${goal}
 
 NEXT STEPS - JOIN OUR OFFICIAL CHANNELS IMMEDIATELY
-All class schedules, starter Excel templates, Zoom/Meet access links, and weekly assessment updates will be distributed exclusively through our official WhatsApp channels. Please join both channels right away so you do not miss any onboarding communication:
+All class schedules, starter Excel templates, Zoom/Meet access links, and weekly assessment updates will be distributed exclusively through our official WhatsApp channels. Please join both channels right away so you do not miss any onboarding announcements:
 
-1. PSAI FMVA Bootcamp Cohort Channel:
+1. Dedicated FMVA Bootcamp Channel (Class Updates & Materials):
 https://whatsapp.com/channel/0029VbDmqAvGOj9lfbP6uT3U
 
-2. PSA Investment Main Intelligence Channel:
+2. Main PSA Investment (PSAI) Channel (Daily Market Intelligence):
 https://whatsapp.com/channel/0029Vb7oZ03D38CbwP1M8f0R
 
-For any technical inquiries or assistance regarding your registration, please contact our official desk directly at psainvestment.ng@gmail.com or via WhatsApp at +234 706 837 1295.
+PLEASE NOTE & EXERCISE PATIENCE
+Our team is currently reviewing incoming registrations and organizing cohorts based on proficiency levels. We kindly ask for your patience over the next few days - all official commencement dates, orientation instructions, and curriculum materials will be posted directly inside the Bootcamp WhatsApp Channel above.
 
-Welcome aboard, and we look forward to accelerating your financial modeling expertise!
+In the meantime, please ensure you have Microsoft Excel installed and ready on your laptop ahead of Week 1, and explore our latest research and daily market updates at https://psainvestment.com.ng.
+
+Welcome to the PSAI ecosystem. We look forward to building with you!
 
 Warm regards,
+
 Salami Abdullahi A.
-Founder & Lead Analyst, PSA Investment (PSAI)
-https://psainvestment.com.ng`
+Founder & Chief Analyst
+PSA Investment (PSAI)
+Website: https://psainvestment.com.ng`
       : `Dear ${registration.fullName},
 
 Thank you for registering for "${registration.eventTitle}"! We have successfully received your registration details.

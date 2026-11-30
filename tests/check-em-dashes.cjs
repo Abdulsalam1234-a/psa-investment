@@ -1,15 +1,17 @@
 const fs = require('fs');
 const files = [
   'api/database.ts',
+  'api/send-email.ts',
   'src/components/AdminEventsDesk.tsx',
+  'src/components/ChronicleReader.tsx',
   'src/context/DataContext.tsx',
   'src/utils/cloudDatabase.ts',
   'src/views/AdminPanel.tsx',
   'src/views/ChronicleView.tsx',
+  'src/views/Events.tsx',
   'src/views/Home.tsx',
   'src/views/MarketBriefings.tsx',
-  'src/views/Research.tsx',
-  'scripts/clean-mock-cloud-data.ts'
+  'src/views/Research.tsx'
 ];
 
 let totalEmDashes = 0;

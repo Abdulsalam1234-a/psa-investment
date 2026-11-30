@@ -55,8 +55,9 @@ export const ChronicleView: React.FC<ChronicleViewProps> = ({ onOpenAuthModal })
 
   const handleDownloadDocx = (chron: ChronicleEdition) => {
     logChronicleDownload(chron.id);
+    const cachedDocx = typeof window !== 'undefined' ? localStorage.getItem(`psa_docx_${chron.id}`) : null;
     const targetUrl =
-      chron.docxUrl || '/transcripts/PSA-Financial-Chronicle-VOL-XXIX.docx';
+      cachedDocx || chron.docxUrl || '/transcripts/PSA-Financial-Chronicle-VOL-XXIX.docx';
     const targetName =
       chron.docxFileName ||
       `PSA_Financial_Transcript_${(chron.volume || 'VOL').replace(/[^a-zA-Z0-9]+/g, '_')}.docx`;

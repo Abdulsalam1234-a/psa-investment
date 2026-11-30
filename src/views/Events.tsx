@@ -26,7 +26,9 @@ import {
   Laptop,
   ShieldCheck,
   FileText,
-  Mail
+  Mail,
+  FileSpreadsheet,
+  RefreshCw
 } from 'lucide-react';
 import { EventProgram, EventCategory, EventRegistration, FormFieldDefinition } from '../types';
 import { useData } from '../context/DataContext';
@@ -44,8 +46,15 @@ export const Events: React.FC<EventsProps> = ({
   onNavigateEvent,
   onOpenAuthModal
 }) => {
-  const { events, registerForEvent, getEventConfirmationEmail } = useData();
-  const { currentUser, memberProfile } = useAuth();
+  const {
+    events,
+    eventRegistrations,
+    registerForEvent,
+    getEventConfirmationEmail,
+    exportEventRegistrationsToCsv,
+    refreshData
+  } = useData();
+  const { currentUser, memberProfile, isAdmin } = useAuth();
 
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -74,6 +83,17 @@ export const Events: React.FC<EventsProps> = ({
       ) || null
     );
   }, [events, activeEventSlug]);
+
+  // Confirmed attendees / applicants for the current viewed program
+  const registrationsForCurrent = useMemo(() => {
+    if (!currentEvent) return [];
+    return eventRegistrations.filter(
+      r =>
+        r.eventId === currentEvent.id ||
+        (currentEvent.slug && r.eventId === currentEvent.slug) ||
+        (currentEvent.title && r.eventTitle === currentEvent.title)
+    );
+  }, [currentEvent, eventRegistrations]);
 
   // Dynamic Browser Page Title
   useEffect(() => {
@@ -511,6 +531,10 @@ export const Events: React.FC<EventsProps> = ({
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                 REGISTRATIONS OPEN
               </span>
+              <span className="bg-[#C9A84C]/20 border border-[#C9A84C]/40 text-[#C9A84C] text-xs font-mono font-bold uppercase tracking-wider px-3 py-1 rounded-full flex items-center gap-1.5">
+                <Users className="w-3.5 h-3.5 text-[#C9A84C]" />
+                <span>{registrationsForCurrent.length} Registered Applicants</span>
+              </span>
               <span className="bg-white/10 text-slate-200 text-xs font-mono font-semibold px-3 py-1 rounded-full">
                 {currentEvent.price || 'Free Admission'}
               </span>
@@ -542,6 +566,41 @@ export const Events: React.FC<EventsProps> = ({
                 <span className="font-semibold text-white truncate block">{currentEvent.instructor}</span>
               </div>
             </div>
+
+            {isAdmin && (
+              <div className="bg-gradient-to-r from-amber-500/15 via-amber-500/5 to-transparent border border-amber-500/40 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 text-xs mt-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-[#C9A84C] text-[#0A1F44] flex items-center justify-center font-bold">
+                    <ShieldCheck className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <span className="font-bold text-white text-sm block">Executive Program Management</span>
+                    <span className="text-slate-300 text-xs">
+                      Confirmed Program Applicants: <strong className="text-[#C9A84C]">{registrationsForCurrent.length} total</strong>
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2.5">
+                  <button
+                    onClick={() => refreshData()}
+                    className="px-3.5 py-2 bg-white/10 hover:bg-white/20 text-white rounded-xl font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
+                    title="Refresh database records"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5 text-[#C9A84C]" />
+                    <span>Sync Database</span>
+                  </button>
+                  <button
+                    onClick={() => exportEventRegistrationsToCsv(currentEvent.id)}
+                    className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold flex items-center gap-2 shadow-xs cursor-pointer transition-colors"
+                    title="Download complete applicant spreadsheet archive as Excel CSV"
+                  >
+                    <FileSpreadsheet className="w-4 h-4 text-emerald-100" />
+                    <span>Download Excel Report (.csv)</span>
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
@@ -1140,16 +1199,33 @@ export const Events: React.FC<EventsProps> = ({
                 </div>
 
                 {/* Card Actions Footer */}
-                <div className="p-4 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-3">
-                  <button
-                    onClick={() => setSelectedEventForDetail(event)}
-                    className="text-xs font-bold text-[#0A1F44] hover:text-[#C9A84C] flex items-center gap-1 cursor-pointer"
-                  >
-                    <BookOpen className="w-3.5 h-3.5" />
-                    <span>View Syllabus</span>
-                  </button>
+                <div className="p-4 bg-slate-50 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <button
+                      onClick={() => setSelectedEventForDetail(event)}
+                      className="text-xs font-bold text-[#0A1F44] hover:text-[#C9A84C] flex items-center gap-1 cursor-pointer"
+                    >
+                      <BookOpen className="w-3.5 h-3.5" />
+                      <span>View Syllabus</span>
+                    </button>
+                    <span className="text-[11px] font-bold text-slate-500 flex items-center gap-1 bg-white px-2 py-0.5 rounded-full border border-slate-200">
+                      <Users className="w-3 h-3 text-[#C9A84C]" />
+                      <span>
+                        {eventRegistrations.filter(r => r.eventId === event.id || (event.slug && r.eventId === event.slug) || (event.title && r.eventTitle === event.title)).length} applied
+                      </span>
+                    </span>
+                  </div>
 
                   <div className="flex items-center gap-2">
+                    {isAdmin && (
+                      <button
+                        onClick={() => exportEventRegistrationsToCsv(event.id)}
+                        title="Download applicant report in Excel (.csv)"
+                        className="p-2 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 rounded-xl cursor-pointer transition-colors"
+                      >
+                        <FileSpreadsheet className="w-4 h-4" />
+                      </button>
+                    )}
                     <button
                       onClick={() => downloadIcs(event)}
                       title="Add to Calendar (.ics)"
