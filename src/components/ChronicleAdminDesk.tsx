@@ -141,9 +141,19 @@ export const ChronicleAdminDesk: React.FC = () => {
       return;
     }
 
+    let finalBase64 = docxBase64;
+    if (!finalBase64 && uploadedDocxFile) {
+      finalBase64 = await new Promise<string>((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result as string);
+        reader.onerror = () => resolve('');
+        reader.readAsDataURL(uploadedDocxFile);
+      });
+    }
+
     const newEdition = await publishWordDocumentChronicle({
       rawText: docxRawText,
-      docxUrl: docxBase64 || '/transcripts/PSA-Financial-Chronicle-VOL-LIII.docx',
+      docxUrl: finalBase64 || '/transcripts/PSA-Financial-Chronicle-VOL-LIII.docx',
       docxFileName: uploadedDocxFile.name,
       formattedHtml: docxFormattedHtml,
       fileSizeBytes: uploadedDocxFile.size,
@@ -835,7 +845,7 @@ LAGOS (PSA INVESTMENT DESK) - Trading on the Nigerian Exchange Limited (NGX) con
 
             <p className="text-xs text-slate-400 leading-relaxed">
               To automate fully in the cloud, schedule this lightweight script with <strong>Google Cloud Scheduler</strong>,
-              <strong>Cloud Functions</strong>, or your server cron at <code>0 7 * * 1-5</code> (7:00 AM WAT Monday–Friday).
+              <strong>Cloud Functions</strong>, or your server cron at <code>0 7 * * 1-5</code> (7:00 AM WAT Monday-Friday).
             </p>
 
             <pre className="p-4 rounded-2xl bg-black/50 border border-slate-800 text-[11px] font-mono text-slate-300 overflow-x-auto leading-relaxed max-h-60">

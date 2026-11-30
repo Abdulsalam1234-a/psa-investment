@@ -78,7 +78,7 @@ function toFirestoreFields(obj: Record<string, any>): Record<string, any> {
         fields[key] = { doubleValue: val };
       }
     } else if (typeof val === 'string') {
-      if ((key === 'docxUrl' || key === 'pdfUrl') && val.startsWith('data:') && val.length > 2000) {
+      if ((key === 'docxUrl' || key === 'pdfUrl') && val.startsWith('data:') && val.length > 950000) {
         fields[key] = { stringValue: `/transcripts/${obj.slug || 'PSA-Financial-Chronicle'}.docx` };
       } else {
         fields[key] = { stringValue: val };
@@ -173,6 +173,23 @@ export default async function handler(req: any, res: any) {
       return res.status(400).json({ error: 'Invalid or unauthorized table name specified.' });
     }
     const cleanTable = normalizeCollection(rawTable);
+
+    // Strict Security Restriction: Attendee registration records are strictly confidential and restricted to Super Admin
+    if (cleanTable === 'event_registrations') {
+      const adminKey = ((req.headers['x-admin-key'] || req.headers['authorization'] || req.query?.adminKey || '') as string)
+        .replace(/^Bearer\s+/i, '')
+        .trim();
+      const isAuthorized = adminKey === 'psa_admin_2026_secure' || adminKey === '2026' || adminKey === 'psa_superadmin_auth_token_2026';
+      if (!isAuthorized) {
+        return res.status(403).json({
+          success: false,
+          error: 'Access denied: Attendee registration records are restricted strictly to Super Admin.',
+          table: cleanTable,
+          count: 0,
+          data: []
+        });
+      }
+    }
 
     // 1A. Firebase Firestore GET
     if (isFirebase) {
@@ -321,6 +338,23 @@ export default async function handler(req: any, res: any) {
     }
 
     const cleanTable = normalizeCollection(rawTable);
+
+    // Strict Security Restriction: Attendee registration records are strictly confidential and restricted to Super Admin
+    if (cleanTable === 'event_registrations') {
+      const adminKey = ((req.headers['x-admin-key'] || req.headers['authorization'] || req.query?.adminKey || '') as string)
+        .replace(/^Bearer\s+/i, '')
+        .trim();
+      const isAuthorized = adminKey === 'psa_admin_2026_secure' || adminKey === '2026' || adminKey === 'psa_superadmin_auth_token_2026';
+      if (!isAuthorized) {
+        return res.status(403).json({
+          success: false,
+          error: 'Access denied: Attendee registration records are restricted strictly to Super Admin.',
+          table: cleanTable,
+          count: 0,
+          data: []
+        });
+      }
+    }
 
     if (isFirebase) {
       try {

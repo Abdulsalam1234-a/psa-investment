@@ -48,12 +48,36 @@ export const ChronicleReader: React.FC<ChronicleReaderProps> = ({
       chronicle.docxFileName ||
       `PSA_Financial_Chronicle_${(chronicle.volume || 'VOL').replace(/[^a-zA-Z0-9]+/g, '_')}_Official.docx`;
 
+    let blobUrl: string | null = null;
+    if (targetUrl.startsWith('data:')) {
+      try {
+        const parts = targetUrl.split(',');
+        const mime =
+          parts[0].match(/:(.*?);/)?.[1] ||
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+        const bstr = atob(parts[1]);
+        let n = bstr.length;
+        const u8arr = new Uint8Array(n);
+        while (n--) {
+          u8arr[n] = bstr.charCodeAt(n);
+        }
+        const blob = new Blob([u8arr], { type: mime });
+        blobUrl = URL.createObjectURL(blob);
+      } catch (err) {
+        console.error('Failed to convert base64 to blob', err);
+      }
+    }
+
+    const finalUrl = blobUrl || targetUrl;
     const link = document.createElement('a');
-    link.href = targetUrl;
+    link.href = finalUrl;
     link.download = targetName;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    if (blobUrl) {
+      setTimeout(() => URL.revokeObjectURL(blobUrl!), 10000);
+    }
   };
 
   const handlePrintDocument = (e?: React.MouseEvent) => {
@@ -215,24 +239,32 @@ export const ChronicleReader: React.FC<ChronicleReaderProps> = ({
               </div>
             </div>
 
-            {/* Section 1: Verified Official Market Recap & Volume Surge */}
-            <div className="space-y-3 pt-2">
-              <div className="font-sans font-extrabold text-xs uppercase tracking-wider text-[#0A1F44] bg-[#0A1F44]/5 px-3 py-1 rounded inline-block">
-                VERIFIED OFFICIAL MARKET RECAP & INSTITUTIONAL VOLUME SURGE
-              </div>
+            {/* Document Content */}
+            {chronicle.formattedHtml ? (
+              <div
+                className="chronicle-html-body max-w-none pt-4"
+                dangerouslySetInnerHTML={{ __html: chronicle.formattedHtml }}
+              />
+            ) : (
+              <>
+                {/* Section 1: Verified Official Market Recap & Volume Surge */}
+                <div className="space-y-3 pt-2">
+                  <div className="font-sans font-extrabold text-xs uppercase tracking-wider text-[#0A1F44] bg-[#0A1F44]/5 px-3 py-1 rounded inline-block">
+                    VERIFIED OFFICIAL MARKET RECAP & INSTITUTIONAL VOLUME SURGE
+                  </div>
 
-              <h2 className="text-xl sm:text-2xl font-bold font-serif text-[#0A1F44] leading-snug">
-                {chronicle.headline}
-              </h2>
+                  <h2 className="text-xl sm:text-2xl font-bold font-serif text-[#0A1F44] leading-snug">
+                    {chronicle.headline}
+                  </h2>
 
-              <p className="text-xs sm:text-sm font-sans text-slate-700 font-semibold italic border-l-4 border-[#C9A84C] pl-3 py-0.5">
-                {chronicle.subheadline}
-              </p>
+                  <p className="text-xs sm:text-sm font-sans text-slate-700 font-semibold italic border-l-4 border-[#C9A84C] pl-3 py-0.5">
+                    {chronicle.subheadline}
+                  </p>
 
-              <div className="text-xs sm:text-sm font-serif leading-relaxed text-slate-800 space-y-3 pt-2 whitespace-pre-line text-justify">
-                {chronicle.leadArticle}
-              </div>
-            </div>
+                  <div className="text-xs sm:text-sm font-serif leading-relaxed text-slate-800 space-y-3 pt-2 whitespace-pre-line text-justify">
+                    {chronicle.leadArticle}
+                  </div>
+                </div>
 
             {/* TABLE 1: VERIFIED OFFICIAL MARKET BAROMETERS */}
             {chronicle.marketBarometers && chronicle.marketBarometers.length > 0 && (
@@ -518,6 +550,8 @@ export const ChronicleReader: React.FC<ChronicleReaderProps> = ({
                 </div>
               </div>
             )}
+              </>
+            )}
 
             {/* Statutory & Legal Footer */}
             <div className="pt-6 border-t-2 border-slate-900 text-center font-sans space-y-1.5 text-xs text-slate-600">
@@ -594,185 +628,202 @@ export const ChronicleReader: React.FC<ChronicleReaderProps> = ({
           </div>
 
           {/* TABLE 1: OFFICIAL MARKET BAROMETERS */}
-          <section className="space-y-4">
-            <div className="flex items-center justify-between border-b-2 border-slate-900 pb-2">
-              <h3 className="font-sans font-black text-sm uppercase tracking-wider text-[#0A1F44] flex items-center gap-2">
-                <span className="w-2.5 h-2.5 bg-[#C9A84C]" />
-                Table 1: Verified Official Market Barometers
-              </h3>
-              <span className="text-[10px] font-sans font-semibold text-slate-500 uppercase">
-                Official NGX Logs
-              </span>
-            </div>
+          {chronicle.marketBarometers && chronicle.marketBarometers.length > 0 && (
+            <section className="space-y-4">
+              <div className="flex items-center justify-between border-b-2 border-slate-900 pb-2">
+                <h3 className="font-sans font-black text-sm uppercase tracking-wider text-[#0A1F44] flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 bg-[#C9A84C]" />
+                  Table 1: Verified Official Market Barometers
+                </h3>
+                <span className="text-[10px] font-sans font-semibold text-slate-500 uppercase">
+                  Official NGX Logs
+                </span>
+              </div>
 
-            <div className="overflow-x-auto rounded-xl border border-slate-300 bg-white">
-              <table className="w-full text-left font-sans text-xs">
-                <thead className="bg-[#0A1F44] text-white uppercase text-[10px] tracking-wider font-bold">
-                  <tr>
-                    <th className="py-3 px-4">Official Market Barometer</th>
-                    <th className="py-3 px-4">Current Close</th>
-                    <th className="py-3 px-4">Prior Close</th>
-                    <th className="py-3 px-4">Day Change (%)</th>
-                    <th className="py-3 px-4">Official Verified Source</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200">
-                  {chronicle.marketBarometers.map((bar, idx) => (
-                    <tr key={idx} className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/60'}>
-                      <td className="py-2.5 px-4 font-bold text-slate-900">{bar.metric}</td>
-                      <td className="py-2.5 px-4 font-semibold text-slate-800">{bar.fridayClose}</td>
-                      <td className="py-2.5 px-4 text-slate-600">{bar.thursdayClose}</td>
-                      <td className="py-2.5 px-4 font-bold">
-                        <span
-                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] ${
-                            bar.change.includes('+')
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : bar.change.includes('-')
-                              ? 'bg-rose-100 text-rose-800'
-                              : 'bg-slate-100 text-slate-700'
-                          }`}
-                        >
-                          {bar.change.includes('+') ? (
-                            <TrendingUp className="w-3 h-3" />
-                          ) : bar.change.includes('-') ? (
-                            <TrendingDown className="w-3 h-3" />
-                          ) : null}
-                          {bar.change}
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-4 text-[11px] text-slate-500 italic">{bar.source}</td>
+              <div className="overflow-x-auto rounded-xl border border-slate-300 bg-white">
+                <table className="w-full text-left font-sans text-xs">
+                  <thead className="bg-[#0A1F44] text-white uppercase text-[10px] tracking-wider font-bold">
+                    <tr>
+                      <th className="py-3 px-4">Official Market Barometer</th>
+                      <th className="py-3 px-4">Current Close</th>
+                      <th className="py-3 px-4">Prior Close</th>
+                      <th className="py-3 px-4">Day Change (%)</th>
+                      <th className="py-3 px-4">Official Verified Source</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    {chronicle.marketBarometers.map((bar, idx) => (
+                      <tr key={idx} className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/60'}>
+                        <td className="py-2.5 px-4 font-bold text-slate-900">{bar.metric}</td>
+                        <td className="py-2.5 px-4 font-semibold text-slate-800">{bar.fridayClose}</td>
+                        <td className="py-2.5 px-4 text-slate-600">{bar.thursdayClose}</td>
+                        <td className="py-2.5 px-4 font-bold">
+                          <span
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] ${
+                              bar.change.includes('+')
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : bar.change.includes('-')
+                                ? 'bg-rose-100 text-rose-800'
+                                : 'bg-slate-100 text-slate-700'
+                            }`}
+                          >
+                            {bar.change.includes('+') ? (
+                              <TrendingUp className="w-3 h-3" />
+                            ) : bar.change.includes('-') ? (
+                              <TrendingDown className="w-3 h-3" />
+                            ) : null}
+                            {bar.change}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-4 text-[11px] text-slate-500 italic">{bar.source}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
 
           {/* TWO-COLUMN SECTION: TOP GAINERS & LOSERS */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 border-y border-slate-300 py-6">
-            {/* Top Gainers */}
-            <div className="space-y-3">
-              <div className="flex items-center justify-between border-b border-slate-300 pb-2">
-                <h4 className="font-sans font-black text-xs uppercase tracking-wider text-emerald-800 flex items-center gap-1.5">
-                  <TrendingUp className="w-4 h-4 text-emerald-600" />
-                  Top 5 Official Gainers
-                </h4>
-                <span className="text-[10px] font-sans font-semibold text-slate-500">Highest % Moves</span>
-              </div>
-              <div className="space-y-2">
-                {chronicle.topGainers.map((g, idx) => (
-                  <div
-                    key={idx}
-                    className="flex items-center justify-between p-2.5 rounded-lg bg-emerald-50/50 border border-emerald-200/60 font-sans text-xs"
-                  >
-                    <div>
-                      <span className="font-bold text-slate-900">{g.name}</span>
-                      <span className="text-[10px] font-mono font-bold text-slate-500 ml-1.5">
-                        ({g.ticker})
-                      </span>
+          {((chronicle.topGainers && chronicle.topGainers.length > 0) ||
+            (chronicle.topLosers && chronicle.topLosers.length > 0)) && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 border-y border-slate-300 py-6">
+              {/* Top Gainers */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between border-b border-slate-300 pb-2">
+                  <h4 className="font-sans font-black text-xs uppercase tracking-wider text-emerald-800 flex items-center gap-1.5">
+                    <TrendingUp className="w-4 h-4 text-emerald-600" />
+                    Top 5 Official Gainers
+                  </h4>
+                  <span className="text-[10px] font-sans font-semibold text-slate-500">Highest % Moves</span>
+                </div>
+                <div className="space-y-2">
+                  {(chronicle.topGainers || []).map((g, idx) => (
+                    <div
+                      key={idx}
+                      className="flex items-center justify-between p-2.5 rounded-lg bg-emerald-50/50 border border-emerald-200/60 font-sans text-xs"
+                    >
+                      <div>
+                        <span className="font-bold text-slate-900">{g.name}</span>
+                        <span className="text-[10px] font-mono font-bold text-slate-500 ml-1.5">
+                          ({g.ticker})
+                        </span>
+                      </div>
+                      <div className="text-right">
+                        <div className="font-bold text-slate-900">{g.close}</div>
+                        <div className="text-[11px] font-bold text-emerald-700">{g.change}</div>
+                      </div>
                     </div>
-                    <div className="text-right">
-                      <div className="font-bold text-slate-900">{g.close}</div>
-                      <div className="text-[11px] font-bold text-emerald-700">{g.change}</div>
-                    </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
-            </div>
 
-            {/* Top Losers */}
-            <div className="space-y-3">
-              <div className="flex items-center justify-between border-b border-slate-300 pb-2">
-                <h4 className="font-sans font-black text-xs uppercase tracking-wider text-rose-800 flex items-center gap-1.5">
-                  <TrendingDown className="w-4 h-4 text-rose-600" />
-                  Top 5 Official Losers
-                </h4>
-                <span className="text-[10px] font-sans font-semibold text-slate-500">Decliners Desk</span>
-              </div>
-              <div className="space-y-2">
-                {chronicle.topLosers.map((l, idx) => (
-                  <div
-                    key={idx}
-                    className="flex items-center justify-between p-2.5 rounded-lg bg-rose-50/50 border border-rose-200/60 font-sans text-xs"
-                  >
-                    <div>
-                      <span className="font-bold text-slate-900">{l.name}</span>
-                      <span className="text-[10px] font-mono font-bold text-slate-500 ml-1.5">
-                        ({l.ticker})
-                      </span>
+              {/* Top Losers */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between border-b border-slate-300 pb-2">
+                  <h4 className="font-sans font-black text-xs uppercase tracking-wider text-rose-800 flex items-center gap-1.5">
+                    <TrendingDown className="w-4 h-4 text-rose-600" />
+                    Top 5 Official Losers
+                  </h4>
+                  <span className="text-[10px] font-sans font-semibold text-slate-500">Decliners Desk</span>
+                </div>
+                <div className="space-y-2">
+                  {(chronicle.topLosers || []).map((l, idx) => (
+                    <div
+                      key={idx}
+                      className="flex items-center justify-between p-2.5 rounded-lg bg-rose-50/50 border border-rose-200/60 font-sans text-xs"
+                    >
+                      <div>
+                        <span className="font-bold text-slate-900">{l.name}</span>
+                        <span className="text-[10px] font-mono font-bold text-slate-500 ml-1.5">
+                          ({l.ticker})
+                        </span>
+                      </div>
+                      <div className="text-right">
+                        <div className="font-bold text-slate-900">{l.close}</div>
+                        <div className="text-[11px] font-bold text-rose-700">{l.change}</div>
+                      </div>
                     </div>
-                    <div className="text-right">
-                      <div className="font-bold text-slate-900">{l.close}</div>
-                      <div className="text-[11px] font-bold text-rose-700">{l.change}</div>
-                    </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
             </div>
-          </div>
+          )}
 
           {/* BLUE-CHIP BELLWETHERS */}
-          <section className="space-y-4">
-            <div className="flex items-center justify-between border-b-2 border-slate-900 pb-2">
-              <h3 className="font-sans font-black text-sm uppercase tracking-wider text-[#0A1F44] flex items-center gap-2">
-                <span className="w-2.5 h-2.5 bg-[#C9A84C]" />
-                Blue-Chip Bellwethers & Volume Leaders Dossier
-              </h3>
-              <span className="text-[10px] font-sans font-semibold text-slate-500 uppercase">
-                Institutional Order Flow
-              </span>
-            </div>
+          {chronicle.bellwethers && chronicle.bellwethers.length > 0 && (
+            <section className="space-y-4">
+              <div className="flex items-center justify-between border-b-2 border-slate-900 pb-2">
+                <h3 className="font-sans font-black text-sm uppercase tracking-wider text-[#0A1F44] flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 bg-[#C9A84C]" />
+                  Blue-Chip Bellwethers & Volume Leaders Dossier
+                </h3>
+                <span className="text-[10px] font-sans font-semibold text-slate-500 uppercase">
+                  Institutional Order Flow
+                </span>
+              </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
-              {chronicle.bellwethers.map((item, idx) => (
-                <div
-                  key={idx}
-                  className="bg-white rounded-xl p-3.5 border border-slate-300 font-sans space-y-2 shadow-xs"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono font-black text-sm text-[#0A1F44]">
-                      {item.ticker}
-                    </span>
-                    <span className="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">
-                      {item.signal}
-                    </span>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+                {chronicle.bellwethers.map((item, idx) => (
+                  <div
+                    key={idx}
+                    className="bg-white rounded-xl p-3.5 border border-slate-300 font-sans space-y-2 shadow-xs"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono font-black text-sm text-[#0A1F44]">
+                        {item.ticker}
+                      </span>
+                      <span className="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">
+                        {item.signal}
+                      </span>
+                    </div>
+
+                    <div className="flex items-baseline justify-between text-xs border-y border-slate-100 py-1">
+                      <span className="font-bold text-slate-900">{item.close}</span>
+                      <span className="text-[10px] text-slate-500 font-medium">{item.turnover}</span>
+                    </div>
+
+                    <p className="text-[10px] text-slate-600 leading-relaxed font-normal">
+                      {item.notes}
+                    </p>
                   </div>
-
-                  <div className="flex items-baseline justify-between text-xs border-y border-slate-100 py-1">
-                    <span className="font-bold text-slate-900">{item.close}</span>
-                    <span className="text-[10px] text-slate-500 font-medium">{item.turnover}</span>
-                  </div>
-
-                  <p className="text-[10px] text-slate-600 leading-relaxed font-normal">
-                    {item.notes}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </section>
+                ))}
+              </div>
+            </section>
+          )}
 
           {/* TACTICAL PRE-MARKET PLAYBOOK */}
-          <section className="bg-[#0A1F44] text-white rounded-2xl p-6 sm:p-8 space-y-4 font-sans shadow-lg">
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="w-5 h-5 text-[#C9A84C]" />
-              <h3 className="font-serif font-black text-lg text-white">
-                Tactical Pre-Market Playbook & Broker Desk Strategy
-              </h3>
-            </div>
-            <div className="space-y-3 pt-2">
-              {chronicle.tacticalPlaybook.map((t, idx) => (
-                <div
-                  key={idx}
-                  className="bg-white/10 rounded-xl p-4 border border-white/15 flex items-start gap-3"
-                >
-                  <span className="w-6 h-6 rounded-full bg-[#C9A84C] text-[#0A1F44] font-black text-xs flex items-center justify-center shrink-0 mt-0.5">
-                    {idx + 1}
-                  </span>
-                  <p className="text-xs text-slate-200 leading-relaxed">{t}</p>
-                </div>
-              ))}
-            </div>
-          </section>
+          {chronicle.tacticalPlaybook && chronicle.tacticalPlaybook.length > 0 && (
+            <section className="bg-[#0A1F44] text-white rounded-2xl p-6 sm:p-8 space-y-4 font-sans shadow-lg">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="w-5 h-5 text-[#C9A84C]" />
+                <h3 className="font-serif font-black text-lg text-white">
+                  Tactical Pre-Market Playbook & Broker Desk Strategy
+                </h3>
+              </div>
+              <div className="space-y-3 pt-2">
+                {chronicle.tacticalPlaybook.map((t, idx) => (
+                  <div
+                    key={idx}
+                    className="bg-white/10 rounded-xl p-4 border border-white/15 flex items-start gap-3"
+                  >
+                    <span className="w-6 h-6 rounded-full bg-[#C9A84C] text-[#0A1F44] font-black text-xs flex items-center justify-center shrink-0 mt-0.5">
+                      {idx + 1}
+                    </span>
+                    <p className="text-xs text-slate-200 leading-relaxed">{t}</p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* Document HTML fallback for uploaded Word files */}
+          {chronicle.formattedHtml && (!chronicle.marketBarometers || chronicle.marketBarometers.length === 0) && (
+            <div
+              className="chronicle-html-body max-w-none pt-4"
+              dangerouslySetInnerHTML={{ __html: chronicle.formattedHtml }}
+            />
+          )}
 
           {/* Broadsheet Legal & Verification Footer */}
           <footer className="pt-6 border-t-2 border-slate-900 text-center font-sans space-y-2 text-[11px] text-slate-600">

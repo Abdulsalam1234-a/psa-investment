@@ -135,4 +135,103 @@ body.modal-open {
   touch-action: none;
 }
 
+/* Document fidelity styles for Mammoth-extracted Word documents */
+.chronicle-html-body {
+  color: #1e293b;
+  font-family: inherit;
+  line-height: 1.7;
+}
+
+.chronicle-html-body h1,
+.chronicle-html-body h2,
+.chronicle-html-body h3,
+.chronicle-html-body h4 {
+  color: #0A1F44;
+  font-family: "Playfair Display", Georgia, serif;
+  font-weight: 800;
+  margin-top: 1.5rem;
+  margin-bottom: 0.75rem;
+  line-height: 1.3;
+}
+
+.chronicle-html-body h1 {
+  font-size: 1.75rem;
+  border-bottom: 2px solid #0A1F44;
+  padding-bottom: 0.5rem;
+}
+
+.chronicle-html-body h2 {
+  font-size: 1.35rem;
+  color: #0A1F44;
+}
+
+.chronicle-html-body h3 {
+  font-size: 1.15rem;
+}
+
+.chronicle-html-body p {
+  margin-bottom: 1rem;
+  text-align: justify;
+}
+
+.chronicle-html-body table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1.5rem 0;
+  font-size: 0.825rem;
+  font-family: "Inter", sans-serif;
+  border: 2px solid #0A1F44;
+  overflow-x: auto;
+  display: table;
+}
+
+.chronicle-html-body th {
+  background-color: #0A1F44;
+  color: #C9A84C;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid #1e3a6f;
+  text-align: left;
+}
+
+.chronicle-html-body td {
+  padding: 0.6rem 0.75rem;
+  border: 1px solid #cbd5e1;
+  color: #1e293b;
+}
+
+.chronicle-html-body tr:nth-child(even) td {
+  background-color: #f8fafc;
+}
+
+.chronicle-html-body tr:hover td {
+  background-color: #f1f5f9;
+}
+
+.chronicle-html-body ul,
+.chronicle-html-body ol {
+  margin: 1rem 0 1.25rem 1.5rem;
+  list-style-type: disc;
+}
+
+.chronicle-html-body ol {
+  list-style-type: decimal;
+}
+
+.chronicle-html-body li {
+  margin-bottom: 0.5rem;
+  padding-left: 0.25rem;
+}
+
+.chronicle-html-body blockquote {
+  border-left: 4px solid #C9A84C;
+  padding: 0.5rem 0 0.5rem 1rem;
+  margin: 1.25rem 0;
+  background-color: #f8fafc;
+  font-style: italic;
+  color: #334155;
+}
+
 

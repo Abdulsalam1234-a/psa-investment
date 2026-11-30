@@ -1164,10 +1164,8 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       .replace(/[^a-z0-9]+/g, '-')
       .slice(0, 50);
 
-    // If data.docxUrl is a base64 data URI, cache it locally for immediate export and use clean relative transcript URL for cloud storage
-    const safeDocxUrl = (data.docxUrl && !data.docxUrl.startsWith('data:') && data.docxUrl.length < 2000)
-      ? data.docxUrl
-      : `/transcripts/${slug}.docx`;
+    // Preserve the original docx data URL directly so any user on any device can download the exact file
+    const safeDocxUrl = data.docxUrl || `/transcripts/${slug}.docx`;
 
     if (data.docxUrl && data.docxUrl.startsWith('data:')) {
       try {
@@ -1571,6 +1569,23 @@ https://psainvestment.com.ng`;
   };
 
   const exportEventRegistrationsToCsv = (eventId?: string) => {
+    // Strict Access Control: only authenticated Super Admin can export attendee records
+    const isSuperAdminAuthed = typeof window !== 'undefined' && Boolean(
+      localStorage.getItem('psa_superadmin_auth') ||
+      localStorage.getItem('psa_admin_token') ||
+      (() => {
+        try {
+          const u = JSON.parse(localStorage.getItem('psa_auth_user') || '{}');
+          return u?.roleType === 'super_admin' || u?.staffRole === 'admin';
+        } catch { return false; }
+      })()
+    );
+
+    if (!isSuperAdminAuthed) {
+      console.warn('Unauthorized export attempt blocked: attendee data is restricted strictly to Super Admin.');
+      return;
+    }
+
     let _targetEvents = events;
     let regs = eventRegistrations;
     let fileName = `PSAI_Registrations_Excel_${Date.now()}.csv`;

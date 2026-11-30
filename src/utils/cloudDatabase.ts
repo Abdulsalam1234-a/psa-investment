@@ -365,14 +365,22 @@ export const fetchTableFromCloud = async <T = any>(
 
   // 1. Attempt secure serverless backend proxy first (force fresh async database query)
   try {
+    const adminKey = typeof window !== 'undefined'
+      ? (localStorage.getItem('psa_superadmin_auth') || localStorage.getItem('psa_admin_token') || '')
+      : '';
+    const reqHeaders: Record<string, string> = {
+      'Cache-Control': 'no-cache, no-store, must-revalidate',
+      'Pragma': 'no-cache'
+    };
+    if (adminKey) {
+      reqHeaders['x-admin-key'] = adminKey;
+    }
+
     const apiRes = await fetch(
       `/api/database?table=${encodeURIComponent(tableName)}&provider=${encodeURIComponent(config.provider)}&_t=${Date.now()}`,
       {
         cache: 'no-store',
-        headers: {
-          'Cache-Control': 'no-cache, no-store, must-revalidate',
-          'Pragma': 'no-cache'
-        }
+        headers: reqHeaders
       }
     );
     if (apiRes.ok) {

@@ -273,6 +273,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       localStorage.setItem('psa_auth_user', JSON.stringify(user));
       localStorage.setItem('psa_member_profile', JSON.stringify(profile));
+      if (isAdminLogin) {
+        localStorage.setItem('psa_superadmin_auth', 'psa_admin_2026_secure');
+      }
 
       resetRateLimit(cleanEmail);
       logSecurityEvent('USER_LOGIN_SUCCESS', cleanEmail, 'auth', `Authenticated as ${user.roleType}`, 'low');
@@ -363,15 +366,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         updatedAt: new Date().toISOString()
       };
 
+      const isSuperAdmin = role === 'admin' || isAdminEmail(cleanEmail);
       setCurrentUser(user);
       setMemberProfile(profile);
-      setIsAdmin(role === 'admin' || isAdminEmail(cleanEmail));
+      setIsAdmin(isSuperAdmin);
       setIsStaff(true);
       setStaffRole(role);
       setDemoRole(null);
 
       localStorage.setItem('psa_auth_user', JSON.stringify(user));
       localStorage.setItem('psa_member_profile', JSON.stringify(profile));
+      if (isSuperAdmin) {
+        localStorage.setItem('psa_superadmin_auth', 'psa_admin_2026_secure');
+      }
 
       resetRateLimit(cleanEmail);
       logSecurityEvent('STAFF_LOGIN_SUCCESS', cleanEmail, 'auth', `Staff signed in with role: ${role}`, 'low');
@@ -480,6 +487,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       localStorage.setItem('psa_auth_user', JSON.stringify(user));
       localStorage.setItem('psa_member_profile', JSON.stringify(profile));
+      if (isAdminLogin) {
+        localStorage.setItem('psa_superadmin_auth', 'psa_admin_2026_secure');
+      }
 
       // Log user activity
       const activityLogs = JSON.parse(localStorage.getItem('psa_user_activity_logs') || '[]');
@@ -781,6 +791,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setDemoRole(null);
       localStorage.removeItem('psa_auth_user');
       localStorage.removeItem('psa_member_profile');
+      localStorage.removeItem('psa_superadmin_auth');
       logSecurityEvent('USER_LOGOUT', email, 'auth', 'User initiated clean session sign out', 'low');
     } finally {
       setLoading(false);
