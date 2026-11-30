@@ -319,7 +319,11 @@ export const AdminEventsDesk: React.FC = () => {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {events.map(ev => {
-                const count = eventRegistrations.filter(r => r.eventId === ev.id).length;
+                const count = eventRegistrations.filter(r =>
+                  r.eventId === ev.id ||
+                  (ev.slug && r.eventId === ev.slug) ||
+                  (ev.title && r.eventTitle === ev.title)
+                ).length;
                 const isSelected = selectedEventId === ev.id;
                 return (
                   <tr
