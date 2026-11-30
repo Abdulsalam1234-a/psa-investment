@@ -159,7 +159,7 @@ const DataContext = createContext<DataContextType | undefined>(undefined);
 export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [reports, setReports] = useState<ResearchReport[]>(() => {
     const saved = localStorage.getItem('psa_reports');
-    return saved ? JSON.parse(saved) : INITIAL_REPORTS;
+    return saved ? JSON.parse(saved) : [];
   });
 
   const [videos, setVideos] = useState<LearningVideo[]>(() => {
@@ -169,7 +169,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const [members, setMembers] = useState<Member[]>(() => {
     const saved = localStorage.getItem('psa_members');
-    return saved ? JSON.parse(saved) : INITIAL_MEMBERS;
+    return saved ? JSON.parse(saved) : [];
   });
 
   const [services] = useState<ServiceItem[]>(INITIAL_SERVICES);
@@ -201,7 +201,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const [chronicles, setChronicles] = useState<ChronicleEdition[]>(() => {
     const saved = localStorage.getItem('psa_chronicles');
-    return saved ? JSON.parse(saved) : INITIAL_CHRONICLES;
+    return saved ? JSON.parse(saved) : [];
   });
 
   const [staffMembers, setStaffMembers] = useState<StaffMember[]>(() => {
@@ -241,12 +241,12 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const [eventRegistrations, setEventRegistrations] = useState<EventRegistration[]>(() => {
     const saved = localStorage.getItem('psa_event_registrations');
-    return saved ? JSON.parse(saved) : INITIAL_EVENT_REGISTRATIONS;
+    return saved ? JSON.parse(saved) : [];
   });
 
   const [announcements, setAnnouncements] = useState<Announcement[]>(() => {
     const saved = localStorage.getItem('psa_announcements');
-    return saved ? JSON.parse(saved) : INITIAL_ANNOUNCEMENTS;
+    return saved ? JSON.parse(saved) : [];
   });
 
   const [googleAdsConfig, setGoogleAdsConfig] = useState<GoogleAdsConfig>(() => {
@@ -262,12 +262,12 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // Equity Dossiers & Market Briefings States
   const [equityDossiers, setEquityDossiers] = useState<EquityDossier[]>(() => {
     const saved = localStorage.getItem('psa_equity_dossiers');
-    return saved ? JSON.parse(saved) : INITIAL_EQUITY_DOSSIERS;
+    return saved ? JSON.parse(saved) : [];
   });
 
   const [marketBriefings, setMarketBriefings] = useState<MarketBriefing[]>(() => {
     const saved = localStorage.getItem('psa_market_briefings');
-    return saved ? JSON.parse(saved) : INITIAL_MARKET_BRIEFINGS;
+    return saved ? JSON.parse(saved) : [];
   });
 
   const [subscriberLeads, setSubscriberLeads] = useState<SubscriberLead[]>(() => {
@@ -1777,96 +1777,61 @@ https://psainvestment.com.ng`;
         fetchTableFromCloud<StorageFile>('psa_storage_files')
       ]);
 
-      if (cloudChronicles.status === 'fulfilled' && cloudChronicles.value && cloudChronicles.value.length > 0) {
-        setChronicles(prev => {
-          const map = new Map<string, ChronicleEdition>();
-          prev.forEach(c => map.set(c.id, c));
-          cloudChronicles.value!.forEach(c => map.set(c.id, c));
-          const sorted = Array.from(map.values()).sort(
-            (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-          );
-          localStorage.setItem('psa_chronicles', JSON.stringify(sorted));
-          return sorted;
-        });
+      if (cloudChronicles.status === 'fulfilled' && Array.isArray(cloudChronicles.value)) {
+        const sorted = [...cloudChronicles.value].sort(
+          (a, b) => new Date(b.createdAt || b.publishedAt).getTime() - new Date(a.createdAt || a.publishedAt).getTime()
+        );
+        setChronicles(sorted);
+        localStorage.setItem('psa_chronicles', JSON.stringify(sorted));
       }
 
-      if (cloudDossiers.status === 'fulfilled' && cloudDossiers.value && cloudDossiers.value.length > 0) {
-        setEquityDossiers(prev => {
-          const map = new Map<string, EquityDossier>();
-          prev.forEach(d => map.set(d.id, d));
-          cloudDossiers.value!.forEach(d => map.set(d.id, d));
-          const sorted = Array.from(map.values()).sort(
-            (a, b) => new Date(b.publishedAt || b.updatedAt).getTime() - new Date(a.publishedAt || a.updatedAt).getTime()
-          );
-          localStorage.setItem('psa_equity_dossiers', JSON.stringify(sorted));
-          return sorted;
-        });
+      if (cloudDossiers.status === 'fulfilled' && Array.isArray(cloudDossiers.value)) {
+        const sorted = [...cloudDossiers.value].sort(
+          (a, b) => new Date(b.publishedAt || b.updatedAt).getTime() - new Date(a.publishedAt || a.updatedAt).getTime()
+        );
+        setEquityDossiers(sorted);
+        localStorage.setItem('psa_equity_dossiers', JSON.stringify(sorted));
       }
 
-      if (cloudBriefings.status === 'fulfilled' && cloudBriefings.value && cloudBriefings.value.length > 0) {
-        setMarketBriefings(prev => {
-          const map = new Map<string, MarketBriefing>();
-          prev.forEach(b => map.set(b.id, b));
-          cloudBriefings.value!.forEach(b => map.set(b.id, b));
-          const sorted = Array.from(map.values()).sort(
-            (a, b) => new Date(b.publishedAt || b.date).getTime() - new Date(a.publishedAt || a.date).getTime()
-          );
-          localStorage.setItem('psa_market_briefings', JSON.stringify(sorted));
-          return sorted;
-        });
+      if (cloudBriefings.status === 'fulfilled' && Array.isArray(cloudBriefings.value)) {
+        const sorted = [...cloudBriefings.value].sort(
+          (a, b) => new Date(b.publishedAt || b.date).getTime() - new Date(a.publishedAt || a.date).getTime()
+        );
+        setMarketBriefings(sorted);
+        localStorage.setItem('psa_market_briefings', JSON.stringify(sorted));
       }
 
-      if (cloudEvents.status === 'fulfilled' && cloudEvents.value && cloudEvents.value.length > 0) {
-        setEvents(prev => {
-          const map = new Map<string, EventProgram>();
-          prev.forEach(e => map.set(e.id, e));
-          cloudEvents.value!.forEach(e => map.set(e.id, e));
-          const sorted = Array.from(map.values());
-          localStorage.setItem('psa_events', JSON.stringify(sorted));
-          return sorted;
-        });
+      if (cloudEvents.status === 'fulfilled' && Array.isArray(cloudEvents.value)) {
+        const items = cloudEvents.value.length > 0 ? cloudEvents.value : INITIAL_EVENTS;
+        setEvents(items);
+        localStorage.setItem('psa_events', JSON.stringify(items));
       }
 
-      if (cloudRegistrations.status === 'fulfilled' && cloudRegistrations.value && cloudRegistrations.value.length > 0) {
-        setEventRegistrations(prev => {
-          const map = new Map<string, EventRegistration>();
-          prev.forEach(r => map.set(r.id, r));
-          cloudRegistrations.value!.forEach(r => map.set(r.id, r));
-          const sorted = Array.from(map.values()).sort(
-            (a, b) => new Date(b.registeredAt).getTime() - new Date(a.registeredAt).getTime()
-          );
-          localStorage.setItem('psa_event_registrations', JSON.stringify(sorted));
-          return sorted;
-        });
+      if (cloudRegistrations.status === 'fulfilled' && Array.isArray(cloudRegistrations.value)) {
+        const sorted = [...cloudRegistrations.value].sort(
+          (a, b) => new Date(b.registeredAt).getTime() - new Date(a.registeredAt).getTime()
+        );
+        setEventRegistrations(sorted);
+        localStorage.setItem('psa_event_registrations', JSON.stringify(sorted));
       }
 
-      if (cloudMembers.status === 'fulfilled' && cloudMembers.value && cloudMembers.value.length > 0) {
-        setMembers(prev => {
-          const map = new Map<string, Member>();
-          prev.forEach(m => map.set(m.uid, m));
-          cloudMembers.value!.forEach(m => map.set(m.uid, m));
-          const sorted = Array.from(map.values()).sort(
-            (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-          );
-          localStorage.setItem('psa_members', JSON.stringify(sorted));
-          return sorted;
-        });
+      if (cloudMembers.status === 'fulfilled' && Array.isArray(cloudMembers.value)) {
+        const sorted = [...cloudMembers.value].sort(
+          (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+        );
+        setMembers(sorted);
+        localStorage.setItem('psa_members', JSON.stringify(sorted));
       }
 
-      if (cloudReports.status === 'fulfilled' && cloudReports.value && cloudReports.value.length > 0) {
-        setReports(prev => {
-          const map = new Map<string, ResearchReport>();
-          prev.forEach(r => map.set(r.id, r));
-          cloudReports.value!.forEach(r => map.set(r.id, r));
-          const sorted = Array.from(map.values()).sort(
-            (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-          );
-          localStorage.setItem('psa_reports', JSON.stringify(sorted));
-          return sorted;
-        });
+      if (cloudReports.status === 'fulfilled' && Array.isArray(cloudReports.value)) {
+        const sorted = [...cloudReports.value].sort(
+          (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+        );
+        setReports(sorted);
+        localStorage.setItem('psa_reports', JSON.stringify(sorted));
       }
 
-      if (cloudSiteSettings.status === 'fulfilled' && cloudSiteSettings.value && cloudSiteSettings.value.length > 0) {
+      if (cloudSiteSettings.status === 'fulfilled' && Array.isArray(cloudSiteSettings.value) && cloudSiteSettings.value.length > 0) {
         const remote = cloudSiteSettings.value[0];
         if (remote) {
           setSiteSettings(prev => {
@@ -1877,56 +1842,34 @@ https://psainvestment.com.ng`;
         }
       }
 
-      if (cloudAnnouncements.status === 'fulfilled' && cloudAnnouncements.value && cloudAnnouncements.value.length > 0) {
-        setAnnouncements(prev => {
-          const map = new Map<string, Announcement>();
-          prev.forEach(a => map.set(a.id, a));
-          cloudAnnouncements.value!.forEach(a => map.set(a.id, a));
-          const sorted = Array.from(map.values()).sort(
-            (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-          );
-          localStorage.setItem('psa_announcements', JSON.stringify(sorted));
-          return sorted;
-        });
+      if (cloudAnnouncements.status === 'fulfilled' && Array.isArray(cloudAnnouncements.value)) {
+        const sorted = [...cloudAnnouncements.value].sort(
+          (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+        );
+        setAnnouncements(sorted);
+        localStorage.setItem('psa_announcements', JSON.stringify(sorted));
       }
 
-      if (cloudVideos.status === 'fulfilled' && cloudVideos.value && cloudVideos.value.length > 0) {
-        setVideos(prev => {
-          const map = new Map<string, LearningVideo>();
-          prev.forEach(v => map.set(v.id, v));
-          cloudVideos.value!.forEach(v => map.set(v.id, v));
-          const sorted = Array.from(map.values()).sort(
-            (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-          );
-          localStorage.setItem('psa_videos', JSON.stringify(sorted));
-          return sorted;
-        });
+      if (cloudVideos.status === 'fulfilled' && Array.isArray(cloudVideos.value)) {
+        const items = cloudVideos.value.length > 0 ? cloudVideos.value : INITIAL_VIDEOS;
+        setVideos(items);
+        localStorage.setItem('psa_videos', JSON.stringify(items));
       }
 
-      if (cloudContact.status === 'fulfilled' && cloudContact.value && cloudContact.value.length > 0) {
-        setContactSubmissions(prev => {
-          const map = new Map<string, ContactSubmission>();
-          prev.forEach(c => map.set(c.id, c));
-          cloudContact.value!.forEach(c => map.set(c.id, c));
-          const sorted = Array.from(map.values()).sort(
-            (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-          );
-          localStorage.setItem('psa_contact_submissions', JSON.stringify(sorted));
-          return sorted;
-        });
+      if (cloudContact.status === 'fulfilled' && Array.isArray(cloudContact.value)) {
+        const sorted = [...cloudContact.value].sort(
+          (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+        );
+        setContactSubmissions(sorted);
+        localStorage.setItem('psa_contact_submissions', JSON.stringify(sorted));
       }
 
-      if (cloudStorage.status === 'fulfilled' && cloudStorage.value && cloudStorage.value.length > 0) {
-        setStorageFiles(prev => {
-          const map = new Map<string, StorageFile>();
-          prev.forEach(s => map.set(s.id, s));
-          cloudStorage.value!.forEach(s => map.set(s.id, s));
-          const sorted = Array.from(map.values()).sort(
-            (a, b) => new Date(b.uploadedAt).getTime() - new Date(a.uploadedAt).getTime()
-          );
-          localStorage.setItem('psa_storage_files', JSON.stringify(sorted));
-          return sorted;
-        });
+      if (cloudStorage.status === 'fulfilled' && Array.isArray(cloudStorage.value)) {
+        const sorted = [...cloudStorage.value].sort(
+          (a, b) => new Date(b.uploadedAt).getTime() - new Date(a.uploadedAt).getTime()
+        );
+        setStorageFiles(sorted);
+        localStorage.setItem('psa_storage_files', JSON.stringify(sorted));
       }
     } catch (e) {
       console.warn('Database cloud synchronization error:', e);

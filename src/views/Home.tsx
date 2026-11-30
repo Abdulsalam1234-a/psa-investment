@@ -512,92 +512,118 @@ export const Home: React.FC<HomeProps> = ({
             </button>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            {reports.slice(0, 2).map(rep => (
-              <div
-                key={rep.id}
-                onClick={() => onSelectReport(rep.id)}
-                className="bg-[#0A1F44]/90 border border-slate-700/80 hover:border-[#C9A84C] rounded-3xl overflow-hidden shadow-xl hover:shadow-2xl transition-all group flex flex-col justify-between cursor-pointer backdrop-blur-xs"
-              >
-                <div>
-                  {/* Report Cover Image */}
-                  <div className="relative h-48 w-full overflow-hidden bg-slate-950">
-                    <img
-                      src={rep.coverImage}
-                      alt={rep.title}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#0A1F44] via-transparent to-transparent" />
+          {reports.length > 0 ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+              {reports.slice(0, 2).map(rep => (
+                <div
+                  key={rep.id}
+                  onClick={() => onSelectReport(rep.id)}
+                  className="bg-[#0A1F44]/90 border border-slate-700/80 hover:border-[#C9A84C] rounded-3xl overflow-hidden shadow-xl hover:shadow-2xl transition-all group flex flex-col justify-between cursor-pointer backdrop-blur-xs"
+                >
+                  <div>
+                    {/* Report Cover Image */}
+                    <div className="relative h-48 w-full overflow-hidden bg-slate-950">
+                      <img
+                        src={rep.coverImage}
+                        alt={rep.title}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-[#0A1F44] via-transparent to-transparent" />
 
-                    <div className="absolute top-3 left-3">
-                      <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-white/90 text-[#0A1F44]">
-                        {rep.category}
-                      </span>
-                    </div>
-
-                    <div className="absolute top-3 right-3">
-                      {rep.access === 'premium' ? (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-[#C9A84C] text-[#0A1F44]">
-                          <Lock className="w-3 h-3" />
-                          Circle Exclusive
+                      <div className="absolute top-3 left-3">
+                        <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-white/90 text-[#0A1F44]">
+                          {rep.category}
                         </span>
-                      ) : (
-                        <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-emerald-500 text-white">
-                          Public
-                        </span>
-                      )}
-                    </div>
-
-                    {rep.ticker && (
-                      <div className="absolute bottom-3 left-3 text-xs font-mono font-bold text-white bg-black/60 backdrop-blur-xs px-2.5 py-0.5 rounded">
-                        {rep.ticker}
                       </div>
-                    )}
-                  </div>
 
-                  <div className="p-6 sm:p-8 space-y-3">
-                    <div className="flex items-center justify-between text-xs">
-                      {rep.targetPrice ? (
-                        <span className="font-semibold text-slate-300">
-                          Target: <strong className="text-white">{rep.targetPrice}</strong>
-                        </span>
-                      ) : (
-                        <span className="text-slate-400">Institutional Review</span>
-                      )}
+                      <div className="absolute top-3 right-3">
+                        {rep.access === 'premium' ? (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-[#C9A84C] text-[#0A1F44]">
+                            <Lock className="w-3 h-3" />
+                            Circle Exclusive
+                          </span>
+                        ) : (
+                          <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-emerald-500 text-white">
+                            Public
+                          </span>
+                        )}
+                      </div>
 
-                      {rep.recommendation && (
-                        <span
-                          className={`font-bold px-2.5 py-0.5 rounded text-[11px] ${
-                            rep.recommendation.includes('Buy')
-                              ? 'bg-emerald-500/20 text-emerald-300'
-                              : 'bg-amber-500/20 text-amber-300'
-                          }`}
-                        >
-                          {rep.recommendation}
-                        </span>
+                      {rep.ticker && (
+                        <div className="absolute bottom-3 left-3 text-xs font-mono font-bold text-white bg-black/60 backdrop-blur-xs px-2.5 py-0.5 rounded">
+                          {rep.ticker}
+                        </div>
                       )}
                     </div>
 
-                    <h3 className="font-serif font-bold text-xl text-white group-hover:text-[#C9A84C] transition-colors leading-snug">
-                      {rep.title}
-                    </h3>
+                    <div className="p-6 sm:p-8 space-y-3">
+                      <div className="flex items-center justify-between text-xs">
+                        {rep.targetPrice ? (
+                          <span className="font-semibold text-slate-300">
+                            Target: <strong className="text-white">{rep.targetPrice}</strong>
+                          </span>
+                        ) : (
+                          <span className="text-slate-400">Institutional Review</span>
+                        )}
 
-                    <p className="text-xs text-slate-300 line-clamp-3 leading-relaxed">
-                      {rep.summary}
-                    </p>
+                        {rep.recommendation && (
+                          <span
+                            className={`font-bold px-2.5 py-0.5 rounded text-[11px] ${
+                              rep.recommendation.includes('Buy')
+                                ? 'bg-emerald-500/20 text-emerald-300'
+                                : 'bg-amber-500/20 text-amber-300'
+                            }`}
+                          >
+                            {rep.recommendation}
+                          </span>
+                        )}
+                      </div>
+
+                      <h3 className="font-serif font-bold text-xl text-white group-hover:text-[#C9A84C] transition-colors leading-snug">
+                        {rep.title}
+                      </h3>
+
+                      <p className="text-xs text-slate-300 line-clamp-3 leading-relaxed">
+                        {rep.summary}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="p-6 sm:px-8 py-4 bg-[#07152E] border-t border-slate-700/80 flex items-center justify-between text-xs">
+                    <div className="text-slate-400 font-medium">By {rep.author}</div>
+                    <div className="font-bold text-[#C9A84C] group-hover:text-white flex items-center gap-1.5 transition-colors">
+                      <span>Read Full Note</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </div>
                   </div>
                 </div>
-
-                <div className="p-6 sm:px-8 py-4 bg-[#07152E] border-t border-slate-700/80 flex items-center justify-between text-xs">
-                  <div className="text-slate-400 font-medium">By {rep.author}</div>
-                  <div className="font-bold text-[#C9A84C] group-hover:text-white flex items-center gap-1.5 transition-colors">
-                    <span>Read Full Note</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </div>
-                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="bg-[#0A1F44]/60 border border-slate-700/60 rounded-3xl p-8 sm:p-12 text-center max-w-2xl mx-auto space-y-4">
+              <div className="w-12 h-12 rounded-full bg-[#C9A84C]/10 text-[#C9A84C] flex items-center justify-center mx-auto">
+                <FileText className="w-6 h-6" />
               </div>
-            ))}
-          </div>
+              <h3 className="font-serif font-bold text-xl text-white">
+                Institutional Research Dossiers in Preparation
+              </h3>
+              <p className="text-slate-300 text-xs sm:text-sm leading-relaxed">
+                Our equity analysts are currently compiling new fundamental equity research reports, valuation models, and macroeconomic commentary. Explore our ongoing masterclasses or join the Analyst Circle for priority access once published.
+              </p>
+              <div className="pt-2">
+                <button
+                  onClick={() => {
+                    setActiveTab('events');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  className="px-6 py-2.5 rounded-xl bg-[#C9A84C] hover:bg-[#B8973D] text-[#0A1F44] font-bold text-xs transition-all inline-flex items-center gap-2 cursor-pointer"
+                >
+                  <span>Explore Masterclasses & Events</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </section>
 

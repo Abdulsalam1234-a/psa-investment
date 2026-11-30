@@ -189,6 +189,11 @@ export const AdminPanel: React.FC = () => {
     setTimeout(() => setToastMessage(null), 3000);
   };
 
+  // Auto-sync database from cloud on admin panel mount
+  useEffect(() => {
+    refreshData();
+  }, []);
+
   // Global modal escape key listener and scroll locking
   useEffect(() => {
     const isAnyModalOpen = Boolean(

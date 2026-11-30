@@ -228,8 +228,12 @@ export const ChronicleView: React.FC<ChronicleViewProps> = ({ onOpenAuthModal })
         {currentChronicle ? (
           <ChronicleReader chronicle={currentChronicle} onOpenAuthModal={onOpenAuthModal} />
         ) : (
-          <div className="bg-white rounded-3xl p-12 text-center text-slate-500 text-sm">
-            No editions found in the archive matching your query.
+          <div className="bg-white rounded-3xl p-12 text-center text-slate-500 space-y-3 border border-slate-200/90 shadow-xs">
+            <Newspaper className="w-12 h-12 text-[#C9A84C] mx-auto opacity-70" />
+            <h3 className="font-serif font-black text-xl text-[#0A1F44]">No Financial Chronicle Editions Published Yet</h3>
+            <p className="text-xs sm:text-sm text-slate-600 max-w-lg mx-auto leading-relaxed">
+              Daily broadsheet editions and Word (.docx) transcripts are published at 07:00 AM WAT following market sessions. New editions will appear here live.
+            </p>
           </div>
         )}
 

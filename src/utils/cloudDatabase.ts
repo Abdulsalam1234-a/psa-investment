@@ -368,7 +368,7 @@ export const fetchTableFromCloud = async <T = any>(
     const apiRes = await fetch(`/api/database?table=${encodeURIComponent(tableName)}&provider=${encodeURIComponent(config.provider)}`);
     if (apiRes.ok) {
       const json = await apiRes.json();
-      if (json.success && Array.isArray(json.data) && json.data.length > 0) {
+      if (json.success && Array.isArray(json.data)) {
         return json.data as T[];
       }
     }
@@ -392,9 +392,10 @@ export const fetchTableFromCloud = async <T = any>(
       const res = await fetch(url);
       if (res.ok) {
         const data = await res.json();
-        if (Array.isArray(data.documents) && data.documents.length > 0) {
-          return data.documents.map((d: any) => fromFirestoreDocument(d)) as T[];
-        }
+        const docs = Array.isArray(data.documents)
+          ? (data.documents.map((d: any) => fromFirestoreDocument(d)) as T[])
+          : [];
+        return docs;
       }
       return null;
     } catch (e) {
@@ -515,6 +516,20 @@ export const deleteRecordFromCloud = async (
   id: string
 ): Promise<boolean> => {
   const config = getCloudDbConfig();
+
+  // 1. Attempt secure serverless backend proxy first
+  try {
+    const apiRes = await fetch(`/api/database?table=${encodeURIComponent(tableName)}&id=${encodeURIComponent(id)}`, {
+      method: 'DELETE'
+    });
+    if (apiRes.ok) {
+      const json = await apiRes.json();
+      if (json.success) return true;
+    }
+  } catch {
+    // Serverless proxy unavailable, proceed to client connection
+  }
+
   if (config.provider === 'local_fallback') {
     return true;
   }

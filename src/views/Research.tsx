@@ -261,7 +261,15 @@ export const Research: React.FC<ResearchProps> = ({
       {/* Equity Research Dossiers Grid */}
       {!isArchiveCollapsed && (
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {filteredDossiers.length === 0 ? (
+        {sortedDossiers.length === 0 ? (
+          <div className="bg-white rounded-3xl p-12 text-center border border-slate-200 text-slate-500 space-y-3 shadow-xs">
+            <Building className="w-12 h-12 text-[#C9A84C] mx-auto opacity-70" />
+            <h3 className="font-serif font-black text-xl text-[#0A1F44]">No Equity Valuation Dossiers Published Yet</h3>
+            <p className="text-xs sm:text-sm text-slate-600 max-w-lg mx-auto leading-relaxed">
+              Our research desk is preparing in-depth valuation models and target forecasts for NGX equities. Publications released by the Chief Analyst will appear here live.
+            </p>
+          </div>
+        ) : filteredDossiers.length === 0 ? (
           <div className="bg-white rounded-3xl p-12 text-center border border-slate-200 text-slate-500 space-y-3">
             <Building className="w-10 h-10 text-slate-300 mx-auto" />
             <h4 className="font-bold text-slate-700">No equity dossiers matched your filter criteria.</h4>

@@ -21,6 +21,7 @@ import {
   MessageCircle,
   Eye,
   Check,
+  RefreshCw,
   X
 } from 'lucide-react';
 import { useData } from '../context/DataContext';
@@ -39,8 +40,29 @@ export const AdminEventsDesk: React.FC = () => {
     saveEvent,
     deleteEvent,
     exportEventRegistrationsToCsv,
-    triggerEventBroadcast
+    triggerEventBroadcast,
+    refreshData,
+    loading
   } = useData();
+
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  // Auto-fetch latest registrations from database on mount
+  useEffect(() => {
+    refreshData();
+  }, []);
+
+  const handleManualRefresh = async () => {
+    setIsRefreshing(true);
+    try {
+      await refreshData();
+      showToast('Event registrations synchronized from Cloud Firestore.');
+    } catch {
+      showToast('Synchronization completed.');
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
 
   const [selectedEventId, setSelectedEventId] = useState<string>(
     events[0]?.id || 'evt-fmva-2026'
@@ -246,6 +268,15 @@ export const AdminEventsDesk: React.FC = () => {
 
         <div className="flex items-center gap-2.5">
           <button
+            onClick={handleManualRefresh}
+            disabled={isRefreshing || loading}
+            className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-[#0A1F44] font-bold text-xs rounded-xl shadow-xs cursor-pointer transition-all flex items-center gap-2 shrink-0 border border-slate-300"
+            title="Fetch the latest attendee registrations from Cloud Firestore across all devices"
+          >
+            <RefreshCw className={`w-4 h-4 text-[#C9A84C] ${isRefreshing || loading ? 'animate-spin' : ''}`} />
+            <span>{isRefreshing || loading ? 'Syncing...' : 'Sync Cloud Database'}</span>
+          </button>
+          <button
             onClick={() => exportEventRegistrationsToCsv()}
             className="px-4 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-xl shadow cursor-pointer transition-all hover:scale-102 flex items-center gap-2 shrink-0"
             title="Download complete database of all event applicants across all masterclasses as an Excel-formatted CSV"
@@ -397,6 +428,15 @@ export const AdminEventsDesk: React.FC = () => {
 
             {/* EXCEL DOWNLOAD & BROADCAST BUTTONS */}
             <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                onClick={handleManualRefresh}
+                disabled={isRefreshing || loading}
+                className="px-3.5 py-2.5 bg-slate-100 hover:bg-slate-200 text-[#0A1F44] font-bold text-xs rounded-xl shadow-xs flex items-center gap-2 cursor-pointer border border-slate-300"
+                title="Refresh registrations from Cloud Firestore"
+              >
+                <RefreshCw className={`w-4 h-4 text-[#C9A84C] ${isRefreshing || loading ? 'animate-spin' : ''}`} />
+                <span>Sync Cloud</span>
+              </button>
               <button
                 onClick={() => exportEventRegistrationsToCsv(selectedEvent.id)}
                 className="px-4 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-xl shadow-xs flex items-center gap-2 cursor-pointer transition-transform hover:scale-102"

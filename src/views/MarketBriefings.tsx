@@ -109,7 +109,15 @@ export const MarketBriefings: React.FC<MarketBriefingsProps> = ({
         </div>
 
         {!isArchiveCollapsed && (
-          filteredBriefings.length === 0 ? (
+          sortedBriefings.length === 0 ? (
+            <div className="bg-white rounded-3xl p-12 text-center border border-slate-200 text-slate-500 space-y-3 shadow-xs">
+              <Clock className="w-12 h-12 text-[#C9A84C] mx-auto opacity-70" />
+              <h3 className="font-serif font-black text-xl text-[#0A1F44]">No Pre-Market Briefings Published Yet</h3>
+              <p className="text-xs sm:text-sm text-slate-600 max-w-lg mx-auto leading-relaxed">
+                Daily opening bell intelligence, order flow analysis, and market drivers will appear here as released by the desk.
+              </p>
+            </div>
+          ) : filteredBriefings.length === 0 ? (
             <div className="bg-white rounded-3xl p-12 text-center border border-slate-200 text-slate-500 space-y-3">
               <FileText className="w-10 h-10 text-slate-300 mx-auto" />
               <h4 className="font-bold text-slate-700">No briefings found matching your search.</h4>

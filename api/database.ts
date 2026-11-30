@@ -273,5 +273,51 @@ export default async function handler(req: any, res: any) {
     }
   }
 
+  // ==========================================
+  // 3. DELETE: Remove record safely
+  // ==========================================
+  if (req.method === 'DELETE') {
+    const rawTable = (req.query?.table || req.body?.table) as string;
+    const docId = (req.query?.id || req.body?.id) as string;
+
+    if (!rawTable || !ALLOWED_TABLES.has(rawTable)) {
+      return res.status(400).json({ error: 'Invalid or unauthorized table name specified.' });
+    }
+
+    if (!docId) {
+      return res.status(400).json({ error: 'Missing document id for deletion.' });
+    }
+
+    const cleanTable = normalizeCollection(rawTable);
+
+    if (isFirebase) {
+      try {
+        const targetEndpoint = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(fbProject)}/databases/(default)/documents/${encodeURIComponent(cleanTable)}/${encodeURIComponent(docId)}?key=${encodeURIComponent(fbApiKey)}`;
+        const fbRes = await fetch(targetEndpoint, { method: 'DELETE' });
+        if (!fbRes.ok) {
+          return res.status(fbRes.status).json({ error: `Firestore delete failed: ${fbRes.statusText}` });
+        }
+        return res.status(200).json({ success: true, table: cleanTable, id: docId });
+      } catch (err: any) {
+        return res.status(500).json({ error: err?.message || 'Firestore proxy delete error' });
+      }
+    }
+
+    try {
+      const cleanUrl = supabaseUrl.replace(/\/+$/, '');
+      const targetEndpoint = `${cleanUrl}/rest/v1/${rawTable}?id=eq.${encodeURIComponent(docId)}`;
+      const response = await fetch(targetEndpoint, {
+        method: 'DELETE',
+        headers: {
+          apikey: supabaseKey,
+          Authorization: `Bearer ${supabaseKey}`
+        }
+      });
+      return res.status(200).json({ success: response.ok, table: rawTable, id: docId });
+    } catch (err: any) {
+      return res.status(500).json({ error: err?.message || 'Database proxy delete error' });
+    }
+  }
+
   return res.status(405).json({ error: 'Method not allowed' });
 }
