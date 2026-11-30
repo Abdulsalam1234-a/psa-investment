@@ -365,7 +365,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       setCurrentUser(user);
       setMemberProfile(profile);
-      setIsAdmin(role === 'admin' || cleanEmail === ADMIN_EMAIL.toLowerCase());
+      setIsAdmin(role === 'admin' || isAdminEmail(cleanEmail));
       setIsStaff(true);
       setStaffRole(role);
       setDemoRole(null);
@@ -426,7 +426,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const cleanEmail = (googleEmail || 'circle.investor@gmail.com').trim().toLowerCase();
       const cleanName = googleName || 'Google Circle Member';
-      const isAdminLogin = cleanEmail === ADMIN_EMAIL.toLowerCase();
+      const isAdminLogin = isAdminEmail(cleanEmail);
 
       const user: AuthUser = {
         uid: 'google-' + cleanEmail.replace(/[^a-z0-9]/g, '_'),
@@ -893,7 +893,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const isSuperUser = isAdmin || (currentUser?.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase()) || (memberProfile?.membershipTier === 'executive');
+  const isSuperUser = isAdmin || isAdminEmail(currentUser?.email) || (memberProfile?.membershipTier === 'executive');
 
   return (
     <AuthContext.Provider

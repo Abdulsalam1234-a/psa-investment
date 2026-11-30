@@ -363,9 +363,18 @@ export const fetchTableFromCloud = async <T = any>(
 ): Promise<T[] | null> => {
   const config = getCloudDbConfig();
 
-  // 1. Attempt secure serverless backend proxy first
+  // 1. Attempt secure serverless backend proxy first (force fresh async database query)
   try {
-    const apiRes = await fetch(`/api/database?table=${encodeURIComponent(tableName)}&provider=${encodeURIComponent(config.provider)}`);
+    const apiRes = await fetch(
+      `/api/database?table=${encodeURIComponent(tableName)}&provider=${encodeURIComponent(config.provider)}&_t=${Date.now()}`,
+      {
+        cache: 'no-store',
+        headers: {
+          'Cache-Control': 'no-cache, no-store, must-revalidate',
+          'Pragma': 'no-cache'
+        }
+      }
+    );
     if (apiRes.ok) {
       const json = await apiRes.json();
       if (json.success && Array.isArray(json.data)) {
@@ -380,7 +389,7 @@ export const fetchTableFromCloud = async <T = any>(
     return null;
   }
 
-  // 2. Client Firebase Fetch
+  // 2. Client Firebase Fetch (direct Firestore REST with no-store cache bypass)
   if (config.provider === 'firebase') {
     const projectId = (config.firebaseProjectId || config.projectUrl || '').trim();
     const apiKey = (config.apiKey || '').trim();
@@ -388,8 +397,14 @@ export const fetchTableFromCloud = async <T = any>(
 
     try {
       const cleanCollection = normalizeCollectionName(tableName);
-      const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents/${encodeURIComponent(cleanCollection)}?key=${encodeURIComponent(apiKey)}`;
-      const res = await fetch(url);
+      const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents/${encodeURIComponent(cleanCollection)}?key=${encodeURIComponent(apiKey)}&_t=${Date.now()}`;
+      const res = await fetch(url, {
+        cache: 'no-store',
+        headers: {
+          'Cache-Control': 'no-cache, no-store, must-revalidate',
+          'Pragma': 'no-cache'
+        }
+      });
       if (res.ok) {
         const data = await res.json();
         const docs = Array.isArray(data.documents)
@@ -404,18 +419,21 @@ export const fetchTableFromCloud = async <T = any>(
     }
   }
 
-  // 3. Client Supabase Fetch
+  // 3. Client Supabase Fetch (direct REST with no-store cache bypass)
   if (!config.projectUrl || !config.apiKey) {
     return null;
   }
 
   try {
     const cleanUrl = config.projectUrl.replace(/\/+$/, '');
-    const res = await fetch(`${cleanUrl}/rest/v1/${tableName}?select=*`, {
+    const res = await fetch(`${cleanUrl}/rest/v1/${tableName}?select=*&_t=${Date.now()}`, {
       method: 'GET',
+      cache: 'no-store',
       headers: {
         apikey: config.apiKey,
-        Authorization: `Bearer ${config.apiKey}`
+        Authorization: `Bearer ${config.apiKey}`,
+        'Cache-Control': 'no-cache, no-store, must-revalidate',
+        'Pragma': 'no-cache'
       }
     });
 

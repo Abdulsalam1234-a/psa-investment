@@ -34,7 +34,13 @@ export const Home: React.FC<HomeProps> = ({
   onOpenAuthModal,
   onSelectReport
 }) => {
-  const { services, reports, videos, chronicles, siteSettings, logChronicleDownload } = useData();
+  const { services, reports, videos, chronicles, siteSettings, logChronicleDownload, refreshData } = useData();
+
+  // Ensure fresh real-time database query on view mount
+  React.useEffect(() => {
+    refreshData();
+  }, []);
+
   const latestChronicle = chronicles[0];
 
   const getServiceIcon = (iconName: string) => {

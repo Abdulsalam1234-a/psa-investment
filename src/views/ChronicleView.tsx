@@ -23,7 +23,12 @@ interface ChronicleViewProps {
 }
 
 export const ChronicleView: React.FC<ChronicleViewProps> = ({ onOpenAuthModal }) => {
-  const { chronicles, logChronicleDownload, getPublicDownloads } = useData();
+  const { chronicles, logChronicleDownload, getPublicDownloads, refreshData } = useData();
+  
+  // Ensure fresh real-time database query on view mount
+  React.useEffect(() => {
+    refreshData();
+  }, []);
   
   // Sort chronicles descending: latest publication date first
   const sortedChronicles = React.useMemo(() => {

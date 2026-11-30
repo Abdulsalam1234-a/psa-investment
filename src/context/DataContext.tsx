@@ -479,15 +479,15 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return updated.sort((a, b) => new Date(b.publishedAt || b.updatedAt).getTime() - new Date(a.publishedAt || a.updatedAt).getTime());
     });
 
-    // Cloud Database Upsert in Background
-    syncRecordToCloud('psa_equity_dossiers', newDossier).catch(e => console.warn(e));
+    // Cloud Database Upsert in Background with instant live revalidation
+    syncRecordToCloud('psa_equity_dossiers', newDossier).then(() => refreshData()).catch(e => console.warn(e));
 
     return newDossier;
   };
 
   const deleteEquityDossier = async (id: string): Promise<void> => {
     setEquityDossiers(prev => prev.filter(d => d.id !== id && d.slug !== id));
-    deleteRecordFromCloud('psa_equity_dossiers', id).catch(e => console.warn(e));
+    deleteRecordFromCloud('psa_equity_dossiers', id).then(() => refreshData()).catch(e => console.warn(e));
   };
 
   const getDossierBySlug = useCallback(
@@ -540,15 +540,15 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return updated.sort((a, b) => new Date(b.publishedAt || b.date).getTime() - new Date(a.publishedAt || a.date).getTime());
     });
 
-    // Cloud Database Upsert in Background
-    syncRecordToCloud('psa_market_briefings', newBriefing).catch(e => console.warn(e));
+    // Cloud Database Upsert in Background with instant live revalidation
+    syncRecordToCloud('psa_market_briefings', newBriefing).then(() => refreshData()).catch(e => console.warn(e));
 
     return newBriefing;
   };
 
   const deleteMarketBriefing = async (id: string): Promise<void> => {
     setMarketBriefings(prev => prev.filter(b => b.id !== id && b.slug !== id));
-    deleteRecordFromCloud('psa_market_briefings', id).catch(e => console.warn(e));
+    deleteRecordFromCloud('psa_market_briefings', id).then(() => refreshData()).catch(e => console.warn(e));
   };
 
   const getBriefingBySlug = useCallback(
@@ -610,14 +610,14 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return [completeReport, ...prev];
     });
 
-    syncRecordToCloud('psa_reports', completeReport).catch(e => console.warn(e));
+    syncRecordToCloud('psa_reports', completeReport).then(() => refreshData()).catch(e => console.warn(e));
 
     return completeReport;
   };
 
   const deleteReport = async (id: string) => {
     setReports(prev => prev.filter(r => r.id !== id));
-    deleteRecordFromCloud('psa_reports', id).catch(e => console.warn(e));
+    deleteRecordFromCloud('psa_reports', id).then(() => refreshData()).catch(e => console.warn(e));
   };
 
   const incrementReportView = async (id: string) => {
@@ -1083,7 +1083,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const deleteChronicle = async (id: string) => {
     setChronicles(prev => prev.filter(c => c.id !== id));
-    deleteRecordFromCloud('psa_chronicles', id).catch(e => console.warn(e));
+    deleteRecordFromCloud('psa_chronicles', id).then(() => refreshData()).catch(e => console.warn(e));
   };
 
   const incrementChronicleView = async (id: string) => {
@@ -1236,6 +1236,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
     try {
       await syncRecordToCloud('psa_chronicles', newChronicle);
+      refreshData();
     } catch (e) {
       console.warn('Chronicle cloud sync notice:', e);
     }
@@ -1301,13 +1302,13 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       `Event "${result!.title}" configured with ${result!.customFormFields?.length || 0} custom registration fields.`,
       'low'
     );
-    syncRecordToCloud('psa_events', result!).catch(e => console.warn(e));
+    syncRecordToCloud('psa_events', result!).then(() => refreshData()).catch(e => console.warn(e));
     return result!;
   };
 
   const deleteEvent = async (id: string) => {
     setEvents(prev => prev.filter(e => e.id !== id));
-    deleteRecordFromCloud('psa_events', id).catch(e => console.warn(e));
+    deleteRecordFromCloud('psa_events', id).then(() => refreshData()).catch(e => console.warn(e));
     logSecurityEvent(
       'Event Program Removed',
       'Executive Admin Desk',
@@ -1479,6 +1480,7 @@ https://psainvestment.com.ng`;
 
     try {
       await syncRecordToCloud('psa_event_registrations', newReg);
+      refreshData();
     } catch (e) {
       console.warn('Direct Firestore registration sync notice:', e);
     }

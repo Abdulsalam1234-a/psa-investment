@@ -27,10 +27,15 @@ export const MarketBriefings: React.FC<MarketBriefingsProps> = ({
   onNavigate,
   onOpenAuthModal
 }) => {
-  const { marketBriefings } = useData();
+  const { marketBriefings, refreshData } = useData();
   const [search, setSearch] = useState('');
   const [copiedTeaserSlug, setCopiedTeaserSlug] = useState<string | null>(null);
   const [isArchiveCollapsed, setIsArchiveCollapsed] = useState(false);
+
+  // Ensure fresh real-time database query on view mount
+  React.useEffect(() => {
+    refreshData();
+  }, []);
 
   // Always sort briefings descending: latest publication first
   const sortedBriefings = React.useMemo(() => {

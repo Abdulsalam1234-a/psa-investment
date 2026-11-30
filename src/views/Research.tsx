@@ -27,7 +27,12 @@ export const Research: React.FC<ResearchProps> = ({
   onNavigate,
   onOpenAuthModal
 }) => {
-  const { equityDossiers, reports } = useData();
+  const { equityDossiers, reports, refreshData } = useData();
+
+  // Ensure fresh real-time database query on view mount
+  React.useEffect(() => {
+    refreshData();
+  }, []);
 
   // Always sort dossiers descending: newest publication first
   const sortedDossiers = React.useMemo(() => {

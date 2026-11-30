@@ -131,6 +131,9 @@ function fromFirestoreDocument(doc: any): any {
 
 export default async function handler(req: any, res: any) {
   res.setHeader('Content-Type', 'application/json');
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
 
   const provider = (req.query?.provider || req.body?.provider || '').toLowerCase();
 

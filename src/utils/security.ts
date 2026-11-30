@@ -407,7 +407,9 @@ export async function hashCredentialWithSalt(password: string, salt: string): Pr
  */
 export const AUTHORIZED_SUPERADMIN_EMAILS = [
   'salamiabdullahi257@gmail.com',
-  'salamiabdullhahi257@gmail.com'
+  'salamiabdullhahi257@gmail.com',
+  'salamiabdullahi247@gmail.com',
+  'psainvestment.ng@gmail.com'
 ];
 
 // Cryptographic SHA-256 digest for Super Admin executive password

@@ -38,4 +38,16 @@ Allow: /llms.txt
 User-agent: Applebot
 Allow: /
 
+User-agent: Twitterbot
+Allow: /
+Allow: /og/
+
+User-agent: facebookexternalhit
+Allow: /
+Allow: /og/
+
+User-agent: WhatsApp
+Allow: /
+Allow: /og/
+
 Sitemap: https://psainvestment.com.ng/sitemap.xml
