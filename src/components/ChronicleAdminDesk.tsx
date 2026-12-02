@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Upload,
   Sparkles,
@@ -40,11 +40,13 @@ export const ChronicleAdminDesk: React.FC = () => {
   const [subTab, setSubTab] = useState<'docx_upload' | 'manual_paste' | 'gemini_automation' | 'manage'>('docx_upload');
 
   // Word Document Upload State
+  const docxInputRef = useRef<HTMLInputElement>(null);
   const [uploadedDocxFile, setUploadedDocxFile] = useState<File | null>(null);
   const [docxBase64, setDocxBase64] = useState<string>('');
   const [docxFormattedHtml, setDocxFormattedHtml] = useState<string>('');
   const [docxRawText, setDocxRawText] = useState<string>('');
   const [docxLoading, setDocxLoading] = useState(false);
+  const [isPublishingDocx, setIsPublishingDocx] = useState(false);
   const [docxDragOver, setDocxDragOver] = useState(false);
 
   // Manual Upload State
@@ -120,11 +122,13 @@ export const ChronicleAdminDesk: React.FC = () => {
       if (parsed.volume) setCustomVolume(parsed.volume);
 
       // Read as DataURL for storage and download
-      const reader = new FileReader();
-      reader.onload = () => {
-        setDocxBase64(reader.result as string);
-      };
-      reader.readAsDataURL(file);
+      const dataUrl = await new Promise<string>((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve((reader.result as string) || '');
+        reader.onerror = () => resolve('');
+        reader.readAsDataURL(file);
+      });
+      setDocxBase64(dataUrl);
 
       showToast(`Successfully extracted and formatted ${file.name}!`);
     } catch (err: any) {
@@ -141,32 +145,40 @@ export const ChronicleAdminDesk: React.FC = () => {
       return;
     }
 
-    let finalBase64 = docxBase64;
-    if (!finalBase64 && uploadedDocxFile) {
-      finalBase64 = await new Promise<string>((resolve) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result as string);
-        reader.onerror = () => resolve('');
-        reader.readAsDataURL(uploadedDocxFile);
+    setIsPublishingDocx(true);
+    try {
+      let finalBase64 = docxBase64;
+      if (!finalBase64 && uploadedDocxFile) {
+        finalBase64 = await new Promise<string>((resolve) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve((reader.result as string) || '');
+          reader.onerror = () => resolve('');
+          reader.readAsDataURL(uploadedDocxFile);
+        });
+      }
+
+      const newEdition = await publishWordDocumentChronicle({
+        rawText: docxRawText,
+        docxUrl: finalBase64 || '/transcripts/PSA-Financial-Chronicle-VOL-LIII.docx',
+        docxFileName: uploadedDocxFile.name,
+        formattedHtml: docxFormattedHtml,
+        fileSizeBytes: uploadedDocxFile.size,
+        customVolume: customVolume || parsedPreview?.volume
       });
+
+      showToast(`Published ${newEdition.volume} to live PSA Transcripts!`);
+      setUploadedDocxFile(null);
+      setDocxFormattedHtml('');
+      setDocxRawText('');
+      setDocxBase64('');
+      setParsedPreview(null);
+      setSubTab('manage');
+    } catch (err: any) {
+      console.error('Publish chronicle error:', err);
+      showToast(err?.message ? `Publish error: ${err.message}` : 'Failed to publish document. Please retry.');
+    } finally {
+      setIsPublishingDocx(false);
     }
-
-    const newEdition = await publishWordDocumentChronicle({
-      rawText: docxRawText,
-      docxUrl: finalBase64 || '/transcripts/PSA-Financial-Chronicle-VOL-LIII.docx',
-      docxFileName: uploadedDocxFile.name,
-      formattedHtml: docxFormattedHtml,
-      fileSizeBytes: uploadedDocxFile.size,
-      customVolume: customVolume || parsedPreview?.volume
-    });
-
-    showToast(`Published ${newEdition.volume} to live PSA Transcripts!`);
-    setUploadedDocxFile(null);
-    setDocxFormattedHtml('');
-    setDocxRawText('');
-    setDocxBase64('');
-    setParsedPreview(null);
-    setSubTab('manage');
   };
 
   const handleParseRaw = () => {
@@ -454,8 +466,32 @@ if __name__ == "__main__":
             </div>
           </div>
 
-          {/* Drag & Drop Upload Zone */}
+          {/* Mobile-Friendly Click / Tap & Drag-Drop Upload Zone */}
+          <input
+            ref={docxInputRef}
+            type="file"
+            id="docx-file-input"
+            className="sr-only"
+            onChange={e => {
+              const file = e.target.files?.[0];
+              if (file) {
+                handleDocxFile(file);
+              }
+              e.target.value = '';
+            }}
+          />
+
           <div
+            role="button"
+            tabIndex={0}
+            aria-label="Tap or click to select a Word document (.docx) to upload"
+            onClick={() => docxInputRef.current?.click()}
+            onKeyDown={e => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                docxInputRef.current?.click();
+              }
+            }}
             onDragOver={e => {
               e.preventDefault();
               setDocxDragOver(true);
@@ -467,23 +503,12 @@ if __name__ == "__main__":
               const file = e.dataTransfer.files?.[0];
               if (file) handleDocxFile(file);
             }}
-            className={`border-2 border-dashed rounded-3xl p-8 sm:p-12 text-center transition-all ${
+            className={`border-2 border-dashed rounded-3xl p-6 sm:p-12 text-center transition-all cursor-pointer select-none ${
               docxDragOver
-                ? 'border-[#2B579A] bg-[#2B579A]/5'
-                : 'border-slate-300 hover:border-[#2B579A] bg-slate-50/50'
+                ? 'border-[#2B579A] bg-[#2B579A]/10'
+                : 'border-slate-300 hover:border-[#2B579A] hover:bg-slate-100/60 bg-slate-50/50 active:bg-slate-100'
             }`}
           >
-            <input
-              type="file"
-              id="docx-file-input"
-              accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-              className="hidden"
-              onChange={e => {
-                const file = e.target.files?.[0];
-                if (file) handleDocxFile(file);
-              }}
-            />
-
             <div className="space-y-4 max-w-md mx-auto">
               <div className="w-16 h-16 rounded-2xl bg-[#2B579A] text-white flex items-center justify-center mx-auto shadow-md">
                 <FileUp className="w-8 h-8 text-[#C9A84C]" />
@@ -491,28 +516,33 @@ if __name__ == "__main__":
 
               <div className="space-y-1">
                 <h4 className="font-bold text-base text-[#0A1F44]">
-                  {uploadedDocxFile ? uploadedDocxFile.name : 'Drag & drop your Word Document (.docx) here'}
+                  {uploadedDocxFile ? uploadedDocxFile.name : 'Tap or Click to Upload Word Document (.docx)'}
                 </h4>
                 <p className="text-xs text-slate-500">
                   {uploadedDocxFile
                     ? `File size: ${(uploadedDocxFile.size / 1024).toFixed(1)} KB • Validated Microsoft Word Document`
-                    : 'Supports Microsoft Word formatted .docx files. Content will be converted and displayed formatted on screen.'}
+                    : 'Tap anywhere in this box on mobile or desktop, or drag and drop a formatted .docx file from your device.'}
                 </p>
               </div>
 
-              <div className="flex items-center justify-center gap-3 pt-2">
-                <label
-                  htmlFor="docx-file-input"
+              <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={e => {
+                    e.stopPropagation();
+                    docxInputRef.current?.click();
+                  }}
                   className="px-5 py-2.5 bg-[#2B579A] hover:bg-[#1E3E6D] text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer transition-all flex items-center gap-2 hover:scale-102"
                 >
                   <Upload className="w-4 h-4" />
-                  <span>{uploadedDocxFile ? 'Choose Different File' : 'Browse Files on Computer'}</span>
-                </label>
+                  <span>{uploadedDocxFile ? 'Choose Different File (.docx)' : 'Upload Files (.docx)'}</span>
+                </button>
 
                 {!uploadedDocxFile && (
                   <button
                     type="button"
-                    onClick={async () => {
+                    onClick={async e => {
+                      e.stopPropagation();
                       setDocxLoading(true);
                       try {
                         const response = await fetch('/transcripts/PSA-Financial-Chronicle-VOL-XXIX.docx');
@@ -548,17 +578,18 @@ if __name__ == "__main__":
             <div className="space-y-4 pt-4 border-t border-slate-200">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-200">
                 <div className="flex items-center gap-2.5">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0" />
                   <span className="font-bold text-xs text-slate-800">
-                    Document Extracted & Formatted Successfully
+                    Document Extracted &amp; Formatted Successfully
                   </span>
                   <span className="text-[11px] font-mono text-slate-500">
                     ({docxRawText.length.toLocaleString()} characters)
                   </span>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
+                    type="button"
                     onClick={() => {
                       if (uploadedDocxFile) {
                         const link = document.createElement('a');
@@ -577,11 +608,17 @@ if __name__ == "__main__":
                   </button>
 
                   <button
+                    type="button"
+                    disabled={isPublishingDocx}
                     onClick={handlePublishDocx}
-                    className="px-5 py-2 bg-[#0A1F44] hover:bg-[#13306B] text-[#C9A84C] font-bold text-xs rounded-xl shadow-md cursor-pointer transition-all flex items-center gap-2 hover:scale-102"
+                    className="px-5 py-2 bg-[#0A1F44] hover:bg-[#13306B] text-[#C9A84C] font-bold text-xs rounded-xl shadow-md cursor-pointer transition-all flex items-center gap-2 hover:scale-102 disabled:opacity-60 disabled:cursor-not-allowed"
                   >
-                    <Check className="w-4 h-4 text-[#C9A84C]" />
-                    <span>Publish Document to Live Website</span>
+                    {isPublishingDocx ? (
+                      <RefreshCw className="w-4 h-4 animate-spin text-[#C9A84C]" />
+                    ) : (
+                      <Check className="w-4 h-4 text-[#C9A84C]" />
+                    )}
+                    <span>{isPublishingDocx ? 'Publishing to Cloud...' : 'Publish Document to Live Website'}</span>
                   </button>
                 </div>
               </div>

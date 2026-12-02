@@ -543,7 +543,7 @@ service cloud.firestore {
                 type="file"
                 accept=".json"
                 onChange={handleImportJson}
-                className="hidden"
+                className="sr-only"
               />
             </label>
           </div>

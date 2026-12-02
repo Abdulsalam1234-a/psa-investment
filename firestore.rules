@@ -643,5 +643,21 @@ service cloud.firestore {
       allow read, write: if true;
     }
 
+    // 17. services & psa_services: Institutional service offerings
+    match /services/{serviceId} {
+      allow read, write: if true;
+    }
+    match /psa_services/{serviceId} {
+      allow read, write: if true;
+    }
+
+    // 18. storage_files & psa_storage_files: Uploaded research files and models
+    match /storage_files/{fileId} {
+      allow read, write: if true;
+    }
+    match /psa_storage_files/{fileId} {
+      allow read, write: if true;
+    }
+
   }
 }

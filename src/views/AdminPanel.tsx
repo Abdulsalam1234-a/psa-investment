@@ -60,7 +60,52 @@ import {
   SecurityAuditEntry
 } from '../utils/security';
 
-export const AdminPanel: React.FC = () => {
+type AdminTabKey =
+  | 'analytics'
+  | 'chronicle'
+  | 'dossiers'
+  | 'briefings'
+  | 'events'
+  | 'services'
+  | 'ads'
+  | 'branding'
+  | 'database'
+  | 'members'
+  | 'staff'
+  | 'reports'
+  | 'videos'
+  | 'contacts'
+  | 'emails'
+  | 'storage'
+  | 'profile'
+  | 'security';
+
+const VALID_ADMIN_TABS = new Set<string>([
+  'analytics',
+  'chronicle',
+  'dossiers',
+  'briefings',
+  'events',
+  'services',
+  'ads',
+  'branding',
+  'database',
+  'members',
+  'staff',
+  'reports',
+  'videos',
+  'contacts',
+  'emails',
+  'storage',
+  'profile',
+  'security'
+]);
+
+interface AdminPanelProps {
+  initialTab?: string;
+}
+
+export const AdminPanel: React.FC<AdminPanelProps> = ({ initialTab }) => {
   const { isAdmin, updateAdminProfile, memberProfile, logout } = useAuth();
   const {
     reports,
@@ -96,9 +141,15 @@ export const AdminPanel: React.FC = () => {
     refreshData
   } = useData();
 
-  const [activeAdminTab, setActiveAdminTab] = useState<
-    'analytics' | 'chronicle' | 'dossiers' | 'briefings' | 'events' | 'services' | 'ads' | 'branding' | 'database' | 'members' | 'staff' | 'reports' | 'videos' | 'contacts' | 'emails' | 'storage' | 'profile' | 'security'
-  >('analytics');
+  const [activeAdminTab, setActiveAdminTab] = useState<AdminTabKey>(
+    initialTab && VALID_ADMIN_TABS.has(initialTab) ? (initialTab as AdminTabKey) : 'analytics'
+  );
+
+  useEffect(() => {
+    if (initialTab && VALID_ADMIN_TABS.has(initialTab)) {
+      setActiveAdminTab(initialTab as AdminTabKey);
+    }
+  }, [initialTab]);
 
   // Security & Injection Firewall state
   const [securityLogs, setSecurityLogs] = useState<SecurityAuditEntry[]>(() => getSecurityAuditLogs());
@@ -1609,7 +1660,7 @@ export const AdminPanel: React.FC = () => {
                             <input
                               type="file"
                               accept="image/*"
-                              className="hidden"
+                              className="sr-only"
                               onChange={e => handleStaffImageUpload(e, 'new')}
                             />
                           </label>
@@ -1861,7 +1912,7 @@ export const AdminPanel: React.FC = () => {
                             <input
                               type="file"
                               accept="image/*"
-                              className="hidden"
+                              className="sr-only"
                               onChange={e => handleStaffImageUpload(e, 'edit')}
                             />
                           </label>

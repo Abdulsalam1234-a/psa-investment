@@ -191,7 +191,7 @@ export const AdminBrandingDesk: React.FC = () => {
                 ref={logoFileInputRef}
                 accept="image/*"
                 onChange={e => handleFileChange(e, 'logo')}
-                className="hidden"
+                className="sr-only"
               />
 
               <div className="flex flex-wrap items-center gap-2">
@@ -255,7 +255,7 @@ export const AdminBrandingDesk: React.FC = () => {
                 ref={faviconFileInputRef}
                 accept="image/*"
                 onChange={e => handleFileChange(e, 'favicon')}
-                className="hidden"
+                className="sr-only"
               />
 
               <div className="flex flex-wrap items-center gap-2">

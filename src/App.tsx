@@ -72,7 +72,9 @@ export const AppContent: React.FC = () => {
     if (firstPart === 'privacy' || firstPart === 'privacy-policy') return { tab: 'privacy' };
     if (firstPart === 'terms' || firstPart === 'terms-of-service') return { tab: 'terms' };
     if (firstPart === 'member-portal' || firstPart === 'portal') return { tab: 'member-portal' };
-    if (firstPart === 'admin-panel' || firstPart === 'admin') return { tab: 'admin-panel' };
+    if (firstPart === 'admin-panel' || firstPart === 'admin') {
+      return { tab: 'admin-panel', itemSlug: secondPart };
+    }
     return { tab: 'home' };
   };
 
@@ -108,6 +110,8 @@ export const AppContent: React.FC = () => {
       targetPath = `/market-briefings/${slug}`;
     } else if (validTab === 'admin-publish') {
       targetPath = `/admin/publish`;
+    } else if (validTab === 'admin-panel' && slug) {
+      targetPath = `/admin-panel/${slug}`;
     }
 
     if (window.location.pathname !== targetPath) {
@@ -170,7 +174,10 @@ export const AppContent: React.FC = () => {
           />
         )}
         {activeTab === 'chronicle' && (
-          <ChronicleView onOpenAuthModal={handleOpenAuth} />
+          <ChronicleView
+            onOpenAuthModal={handleOpenAuth}
+            onNavigateChronicleUpload={() => handleNavigateTab('admin-panel', 'chronicle')}
+          />
         )}
         {activeTab === 'events' && (
           <Events
@@ -231,7 +238,7 @@ export const AppContent: React.FC = () => {
             onOpenAuthModal={handleOpenAuth}
           />
         )}
-        {activeTab === 'admin-panel' && <AdminPanel />}
+        {activeTab === 'admin-panel' && <AdminPanel initialTab={activeItemSlug} />}
         {activeTab === 'privacy' && <PrivacyPolicy onNavigate={handleNavigateTab} />}
         {activeTab === 'terms' && <TermsOfService onNavigate={handleNavigateTab} />}
       </main>

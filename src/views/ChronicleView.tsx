@@ -12,18 +12,25 @@ import {
   TrendingUp,
   FileText,
   Sparkles,
-  Archive
+  Archive,
+  Upload
 } from 'lucide-react';
 import { useData } from '../context/DataContext';
+import { useAuth } from '../context/AuthContext';
 import { ChronicleReader } from '../components/ChronicleReader';
 import { ChronicleEdition } from '../types';
 
 interface ChronicleViewProps {
   onOpenAuthModal: (mode: 'login' | 'signup') => void;
+  onNavigateChronicleUpload?: () => void;
 }
 
-export const ChronicleView: React.FC<ChronicleViewProps> = ({ onOpenAuthModal }) => {
+export const ChronicleView: React.FC<ChronicleViewProps> = ({
+  onOpenAuthModal,
+  onNavigateChronicleUpload
+}) => {
   const { chronicles, logChronicleDownload, getPublicDownloads, refreshData } = useData();
+  const { isAdmin } = useAuth();
   
   // Ensure fresh real-time database query on view mount
   React.useEffect(() => {
@@ -109,7 +116,17 @@ export const ChronicleView: React.FC<ChronicleViewProps> = ({ onOpenAuthModal })
               </p>
             </div>
 
-            <div className="flex items-center gap-3 shrink-0">
+            <div className="flex flex-wrap items-center gap-3 shrink-0">
+              {isAdmin && onNavigateChronicleUpload && (
+                <button
+                  onClick={onNavigateChronicleUpload}
+                  className="px-5 py-3.5 rounded-xl bg-[#C9A84C] hover:bg-[#b8973d] text-[#0A1F44] font-black text-xs shadow-xl transition-all flex items-center gap-2 cursor-pointer hover:scale-102"
+                >
+                  <Upload className="w-4 h-4 text-[#0A1F44]" />
+                  <span>Upload Chronicle (.docx)</span>
+                </button>
+              )}
+
               <button
                 onClick={() => {
                   if (currentChronicle) {
