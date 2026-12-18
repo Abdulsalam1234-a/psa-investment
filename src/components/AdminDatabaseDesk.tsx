@@ -30,7 +30,25 @@ import {
 import { useData } from '../context/DataContext';
 
 export const AdminDatabaseDesk: React.FC = () => {
-  const { members, chronicles, events, refreshData } = useData();
+  const {
+    members,
+    staffMembers,
+    chronicles,
+    events,
+    eventRegistrations,
+    services,
+    reports,
+    equityDossiers,
+    marketBriefings,
+    videos,
+    announcements,
+    contactSubmissions,
+    storageFiles,
+    subscribers,
+    downloadLogs,
+    siteSettings,
+    refreshData
+  } = useData();
 
   const [config, setConfig] = useState<CloudDbConfig>(() => getCloudDbConfig());
   const [testing, setTesting] = useState(false);
@@ -69,13 +87,38 @@ export const AdminDatabaseDesk: React.FC = () => {
   const handleSyncToCloud = async () => {
     setSyncing(true);
     try {
-      await syncTableToCloud('psa_members', members);
-      await syncTableToCloud('psa_chronicles', chronicles);
-      await syncTableToCloud('psa_events', events);
+      const jobs: Array<[string, any[]]> = [
+        ['psa_members', members],
+        ['psa_staff_members', staffMembers],
+        ['psa_chronicles', chronicles],
+        ['psa_events', events],
+        ['psa_event_registrations', eventRegistrations],
+        ['psa_services', services],
+        ['psa_reports', reports],
+        ['psa_equity_dossiers', equityDossiers],
+        ['psa_market_briefings', marketBriefings],
+        ['psa_videos', videos],
+        ['psa_announcements', announcements],
+        ['psa_contact_submissions', contactSubmissions],
+        ['psa_storage_files', storageFiles],
+        ['psa_newsletter_subscribers', subscribers],
+        ['psa_download_logs', downloadLogs],
+        ['psa_site_settings', [{ id: 'default', ...siteSettings }]]
+      ];
+
+      let pushedCount = 0;
+      for (const [table, rows] of jobs) {
+        if (Array.isArray(rows) && rows.length > 0) {
+          const res = await syncTableToCloud(table, rows);
+          if (res.success) pushedCount += res.count;
+        }
+      }
+
       const updated = { ...config, lastSyncedAt: new Date().toISOString() };
       setConfig(updated);
       saveCloudDbConfig(updated);
-      showToast('All members, chronicles, and events pushed to cloud database!');
+      await refreshData();
+      showToast(`Synchronized ${pushedCount} records across all platform tables to Cloud Firestore!`);
     } catch (e) {
       alert('Cloud sync encountered an issue: ' + (e instanceof Error ? e.message : 'Unknown error'));
     } finally {

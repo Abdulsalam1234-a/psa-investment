@@ -69,7 +69,9 @@ function normalizeCollection(rawTable: string): string {
 function toFirestoreFields(obj: Record<string, any>): Record<string, any> {
   const fields: Record<string, any> = {};
   for (const [key, val] of Object.entries(obj)) {
-    if (val === null || val === undefined) {
+    if (val === undefined) {
+      continue;
+    } else if (val === null) {
       fields[key] = { nullValue: null };
     } else if (typeof val === 'boolean') {
       fields[key] = { booleanValue: val };
@@ -196,7 +198,7 @@ export default async function handler(req: any, res: any) {
     // 1A. Firebase Firestore GET
     if (isFirebase) {
       try {
-        const targetEndpoint = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(fbProject)}/databases/(default)/documents/${encodeURIComponent(cleanTable)}?key=${encodeURIComponent(fbApiKey)}`;
+        const targetEndpoint = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(fbProject)}/databases/(default)/documents/${encodeURIComponent(cleanTable)}?pageSize=500&key=${encodeURIComponent(fbApiKey)}`;
         const fbRes = await fetch(targetEndpoint);
         if (!fbRes.ok) {
           return res.status(fbRes.status).json({

@@ -68,9 +68,15 @@ export const AdminEventsDesk: React.FC = () => {
     }
   };
 
-  const [selectedEventId, setSelectedEventId] = useState<string>(
-    events[0]?.id || 'evt-fmva-2026'
-  );
+  const [selectedEventId, setSelectedEventId] = useState<string>('all');
+
+  // Keep selectedEventId valid whenever events hydrate from cloud
+  useEffect(() => {
+    if (selectedEventId === 'all') return;
+    if (events.length > 0 && !events.some(e => e.id === selectedEventId)) {
+      setSelectedEventId('all');
+    }
+  }, [events, selectedEventId]);
 
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'closed'>('all');
 
@@ -134,13 +140,15 @@ export const AdminEventsDesk: React.FC = () => {
   const [broadcastResult, setBroadcastResult] = useState<{ emailsSent: number; whatsappUrl: string } | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  // Selected event for registration table
-  const selectedEvent = events.find(e => e.id === selectedEventId) || events[0];
-  const registrationsForSelected = eventRegistrations.filter(r =>
-    r.eventId === selectedEvent?.id ||
-    (selectedEvent?.slug && r.eventId === selectedEvent.slug) ||
-    (selectedEvent?.title && r.eventTitle === selectedEvent.title)
-  );
+  // Selected event for registration table (supports 'all' combined view)
+  const selectedEvent = selectedEventId === 'all' ? undefined : (events.find(e => e.id === selectedEventId) || events[0]);
+  const registrationsForSelected = selectedEventId === 'all'
+    ? eventRegistrations
+    : eventRegistrations.filter(r =>
+        r.eventId === selectedEvent?.id ||
+        (selectedEvent?.slug && r.eventId === selectedEvent.slug) ||
+        (selectedEvent?.title && r.eventTitle === selectedEvent.title)
+      );
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -245,12 +253,13 @@ export const AdminEventsDesk: React.FC = () => {
 
   // Trigger Broadcast
   const handleExecuteBroadcast = async () => {
-    if (!selectedEvent) return;
+    const broadcastTarget = selectedEvent || events[0];
+    if (!broadcastTarget) return;
     setBroadcastLoading(true);
     setBroadcastResult(null);
 
     try {
-      const res = await triggerEventBroadcast(selectedEvent.id, {
+      const res = await triggerEventBroadcast(broadcastTarget.id, {
         email: broadcastEmail,
         whatsapp: broadcastWhatsapp
       });
@@ -514,21 +523,33 @@ export const AdminEventsDesk: React.FC = () => {
       </div>
 
       {/* ATTENDEE RESPONSES & EXCEL EXPORT DESK */}
-      {selectedEvent && (
+      {(selectedEvent || selectedEventId === 'all') && (
         <div className="bg-white rounded-3xl border border-slate-200/90 shadow-xs p-6 sm:p-8 space-y-6">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-100">
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="text-[10px] font-mono font-bold uppercase tracking-wider bg-amber-100 text-amber-900 px-2 py-0.5 rounded">
-                  Selected Program Desk
+                  {selectedEventId === 'all' ? 'Complete Database Ledger' : 'Selected Program Desk'}
                 </span>
-                <span className="text-xs text-slate-500">ID: {selectedEvent.id}</span>
+                <span className="text-xs text-slate-500">
+                  {selectedEvent ? `ID: ${selectedEvent.id}` : `${events.length} Active Programs`}
+                </span>
+                {selectedEventId !== 'all' && (
+                  <button
+                    onClick={() => setSelectedEventId('all')}
+                    className="text-[11px] font-bold text-[#0A1F44] underline hover:text-[#C9A84C] cursor-pointer ml-1"
+                  >
+                    Show All Programs ({eventRegistrations.length})
+                  </button>
+                )}
               </div>
               <h3 className="font-serif font-black text-xl text-[#0A1F44] mt-1">
-                {selectedEvent.title} - Registration Intelligence
+                {selectedEvent ? `${selectedEvent.title} - Registration Intelligence` : 'All Event & Masterclass Registrations'}
               </h3>
               <p className="text-xs text-slate-500">
-                Date: {selectedEvent.startDate} ({selectedEvent.startTime} WAT) • {registrationsForSelected.length} confirmed attendees
+                {selectedEvent
+                  ? `Date: ${selectedEvent.startDate} (${selectedEvent.startTime} WAT) • ${registrationsForSelected.length} confirmed attendees`
+                  : `Showing all ${registrationsForSelected.length} verified applications stored in Cloud Firestore across all cohorts`}
               </p>
             </div>
 
@@ -543,14 +564,16 @@ export const AdminEventsDesk: React.FC = () => {
                 <RefreshCw className={`w-4 h-4 text-[#C9A84C] ${isRefreshing || loading ? 'animate-spin' : ''}`} />
                 <span>Sync Cloud</span>
               </button>
-              <button
-                onClick={() => exportEventRegistrationsToCsv(selectedEvent.id)}
-                className="px-4 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-xl shadow-xs flex items-center gap-2 cursor-pointer transition-transform hover:scale-102"
-                title="Download this program's applicant records as an Excel spreadsheet (.csv)"
-              >
-                <FileSpreadsheet className="w-4 h-4 text-emerald-200" />
-                <span>Export Selected Program (Excel)</span>
-              </button>
+              {selectedEvent && (
+                <button
+                  onClick={() => exportEventRegistrationsToCsv(selectedEvent.id)}
+                  className="px-4 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-xl shadow-xs flex items-center gap-2 cursor-pointer transition-transform hover:scale-102"
+                  title="Download this program's applicant records as an Excel spreadsheet (.csv)"
+                >
+                  <FileSpreadsheet className="w-4 h-4 text-emerald-200" />
+                  <span>Export Selected Program (Excel)</span>
+                </button>
+              )}
               <button
                 onClick={() => exportEventRegistrationsToCsv()}
                 className="px-4 py-2.5 bg-[#0A1F44] hover:bg-[#13306B] text-[#C9A84C] font-bold text-xs rounded-xl shadow-xs flex items-center gap-2 cursor-pointer transition-transform hover:scale-102"
@@ -625,7 +648,8 @@ export const AdminEventsDesk: React.FC = () => {
                           {reg.responses && Object.keys(reg.responses).length > 0 ? (
                             <div className="space-y-1">
                               {Object.entries(reg.responses).map(([k, v]) => {
-                                const fieldDef = selectedEvent.customFormFields?.find(f => f.id === k);
+                                const matchingEv = selectedEvent || events.find(e => e.id === reg.eventId || e.title === reg.eventTitle);
+                                const fieldDef = matchingEv?.customFormFields?.find(f => f.id === k);
                                 return (
                                   <div key={k} className="text-[11px] bg-slate-50 p-1.5 rounded border border-slate-100">
                                     <span className="text-slate-400 font-medium">

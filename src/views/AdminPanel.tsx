@@ -185,23 +185,57 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ initialTab }) => {
 
   const handleStaffImageUpload = (e: React.ChangeEvent<HTMLInputElement>, target: 'new' | 'edit') => {
     const file = e.target.files?.[0];
-    if (file) {
-      if (file.size > 3 * 1024 * 1024) {
-        showToast('Image size should be less than 3MB for optimal rendering');
-        return;
-      }
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        const base64 = reader.result as string;
-        if (target === 'new') {
-          setNewStaffAvatarUrl(base64);
-        } else {
-          setEditStaffAvatarUrl(base64);
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      showToast('Image size should be less than 5MB');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const rawBase64 = reader.result as string;
+      const img = new window.Image();
+      img.onload = () => {
+        try {
+          const maxDim = 512;
+          let w = img.width;
+          let h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w > h) {
+              h = Math.round((h * maxDim) / w);
+              w = maxDim;
+            } else {
+              w = Math.round((w * maxDim) / h);
+              h = maxDim;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            ctx.drawImage(img, 0, 0, w, h);
+            const compressed = canvas.toDataURL('image/jpeg', 0.82);
+            if (target === 'new') setNewStaffAvatarUrl(compressed);
+            else setEditStaffAvatarUrl(compressed);
+            showToast('Headshot optimized & loaded for Cloud Database sync.');
+            return;
+          }
+        } catch {
+          // fallback to raw base64
         }
+        if (target === 'new') setNewStaffAvatarUrl(rawBase64);
+        else setEditStaffAvatarUrl(rawBase64);
         showToast('Headshot image loaded successfully.');
       };
-      reader.readAsDataURL(file);
-    }
+      img.onerror = () => {
+        if (target === 'new') setNewStaffAvatarUrl(rawBase64);
+        else setEditStaffAvatarUrl(rawBase64);
+        showToast('Headshot image loaded.');
+      };
+      img.src = rawBase64;
+    };
+    reader.readAsDataURL(file);
   };
 
   // Member filter & state

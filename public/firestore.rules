@@ -8,7 +8,7 @@ rules_version = '2';
 //
 // Assumed Data Model
 //
-// Collection: briefings / market_briefings
+// Collection: briefings / market_briefings / psa_briefings / psa_market_briefings
 // Document ID: unique briefing ID or slug (e.g. ngx-pre-market-briefing-YYYY-MM-DD)
 // Fields:
 //   - id: string (optional, 1-100 chars)
@@ -30,7 +30,7 @@ rules_version = '2';
 //   - createdAt: string (optional, max 100 chars)
 //   - updatedAt: string (optional, max 100 chars)
 //
-// Collection: dossiers / equity_dossiers
+// Collection: dossiers / equity_dossiers / psa_dossiers / psa_equity_dossiers
 // Document ID: unique dossier ID or slug (e.g. zenith-bank-valuation-q3)
 // Fields:
 //   - id: string (optional, 1-100 chars)
@@ -39,7 +39,7 @@ rules_version = '2';
 //   - companyName: string (required, 1-300 chars)
 //   - ticker: string (required, 1-100 chars)
 //   - sector: string (required, 1-200 chars)
-//   - convictionRating: string (required, enum: BUY, ACCUMULATE, HOLD, WATCHLIST, UNDERWEIGHT, SELL)
+//   - convictionRating: string (required, 1-100 chars)
 //   - currentPrice: string (optional, max 100 chars)
 //   - targetPrice: string (optional, max 100 chars)
 //   - upsidePercent: string (optional, max 100 chars)
@@ -61,7 +61,7 @@ rules_version = '2';
 //   - updatedAt: string (optional, max 100 chars)
 //   - createdAt: string (optional, max 100 chars)
 //
-// Collection: chronicles
+// Collection: chronicles / psa_chronicles
 // Document ID: unique chronicle ID or slug (e.g. chronicle-vol-58)
 // Fields:
 //   - id: string (optional, 1-100 chars)
@@ -97,7 +97,7 @@ rules_version = '2';
 //   - publishedAt: string (optional, max 100 chars)
 //   - updatedAt: string (optional, max 100 chars)
 //
-// Collection: research_reports / reports
+// Collection: research_reports / reports / psa_reports / psa_research_reports
 // Document ID: unique report ID (e.g. report-1700000000)
 // Fields:
 //   - id: string (optional, 1-100 chars)
@@ -119,11 +119,11 @@ rules_version = '2';
 //   - createdAt: string (optional, max 100 chars)
 //   - updatedAt: string (optional, max 100 chars)
 //
-// Collection: events
+// Collection: events / psa_events
 // Document ID: unique event ID (e.g. event-fmva-training-2026)
 // Read/Write access: Unrestricted for admin event creation and updates across devices
 //
-// Collection: event_registrations
+// Collection: event_registrations / psa_event_registrations
 // Document ID: unique registration ID (e.g. reg-1700000000-xxxx)
 // Fields:
 //   - id: string (optional, 1-100 chars)
@@ -131,15 +131,17 @@ rules_version = '2';
 //   - eventTitle: string (optional, max 500 chars)
 //   - fullName: string (required, 1-200 chars)
 //   - email: string (required, valid email, max 120 chars)
-//   - phone: string (required, valid phone, 5-60 chars)
+//   - phone: string (optional, 3-100 chars)
 //   - organization: string (optional, max 300 chars)
 //   - jobTitle: string (optional, max 200 chars)
 //   - responses: map (optional, custom form responses)
 //   - ticketCode: string (optional, max 100 chars)
 //   - registeredAt: string (optional, max 100 chars)
 //   - status: string (optional, max 100 chars)
+//   - confirmationEmailSubject: string (optional, max 1000 chars)
+//   - confirmationEmailBody: string (optional, max 20000 chars)
 //
-// Collection: members
+// Collection: members / psa_members
 // Document ID: user UID or unique member ID
 // Fields:
 //   - uid: string (optional, max 100 chars)
@@ -157,17 +159,23 @@ rules_version = '2';
 //   - createdAt: string (optional, max 100 chars)
 //   - updatedAt: string (optional, max 100 chars)
 //
-// Collection: site_settings
+// Collection: site_settings / psa_site_settings
 // Document ID: global config document (e.g. default or site_configuration)
 // Read/Write access: Unrestricted for admin branding and marquee management
 //
-// Collection: mail
-// Document ID: unique mail task ID (Firebase Trigger Email extension)
-// Read/Write access: Unrestricted for triggering automated outbound emails
-//
-// Collection: email_dispatches / psa_email_dispatches
-// Document ID: unique dispatch log ID
-// Read/Write access: Unrestricted for transactional email logging
+// Collection: announcements / psa_announcements
+// Collection: videos / psa_videos
+// Collection: contact_submissions / psa_contact_submissions
+// Collection: newsletter_subscribers / psa_newsletter_subscribers
+// Collection: subscriber_leads / psa_subscriber_leads
+// Collection: staff_members / psa_staff_members
+// Collection: resource_comments / psa_resource_comments
+// Collection: download_logs / psa_download_logs
+// Collection: services / psa_services
+// Collection: storage_files / psa_storage_files
+// Collection: google_ads_config / psa_google_ads_config
+// Collection: security_audit_logs / psa_security_audit_logs
+// Collection: mail / email_dispatches / psa_email_dispatches
 //
 // ===============================================================
 
@@ -211,9 +219,10 @@ service cloud.firestore {
       return request.resource.data.keys().hasAll(fields);
     }
 
-    // Validate optional string field length if present
+    // Validate optional string field length if present and non-null
     function isValidOptionalString(field, minLen, maxLen) {
       return !(field in request.resource.data) ||
+        request.resource.data[field] == null ||
         (request.resource.data[field] is string &&
          request.resource.data[field].size() >= minLen &&
          request.resource.data[field].size() <= maxLen);
@@ -227,23 +236,25 @@ service cloud.firestore {
         email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
     }
 
-    // Validate phone number format (5 to 60 digits, plus, parentheses, spaces, hyphens)
+    // Validate phone number string length (3 to 100 chars)
     function isValidPhone(phone) {
       return phone is string &&
-        phone.size() >= 5 &&
-        phone.size() <= 60 &&
-        phone.matches("^[0-9+() -]{5,60}$");
+        phone.size() >= 3 &&
+        phone.size() <= 100;
     }
 
-    // Validate list type and enforce maximum element count
+    // Validate list type and enforce maximum element count (allows omitted or null)
     function isValidList(field, maxSize) {
       return !(field in request.resource.data) ||
-        (request.resource.data[field] is list && request.resource.data[field].size() <= maxSize);
+        request.resource.data[field] == null ||
+        (request.resource.data[field] is list &&
+         request.resource.data[field].size() <= maxSize);
     }
 
-    // Validate map type
+    // Validate map type (allows omitted or null)
     function isValidMap(field) {
       return !(field in request.resource.data) ||
+        request.resource.data[field] == null ||
         request.resource.data[field] is map;
     }
 
@@ -393,11 +404,11 @@ service cloud.firestore {
 
     // Validator for Public Event Registrations
     function isValidEventRegistration(data) {
-      return hasRequiredFields(['eventId', 'fullName', 'email', 'phone']) &&
+      return hasRequiredFields(['eventId', 'fullName', 'email']) &&
         data.eventId is string && data.eventId.size() >= 1 && data.eventId.size() <= 100 &&
         data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 200 &&
         isValidEmail(data.email) &&
-        isValidPhone(data.phone) &&
+        (!('phone' in data) || data.phone == null || isValidPhone(data.phone)) &&
         isValidOptionalString('id', 1, 100) &&
         isValidOptionalString('eventTitle', 0, 500) &&
         isValidOptionalString('organization', 0, 300) &&
@@ -405,6 +416,8 @@ service cloud.firestore {
         isValidOptionalString('ticketCode', 0, 100) &&
         isValidOptionalString('status', 0, 100) &&
         isValidOptionalString('registeredAt', 0, 100) &&
+        isValidOptionalString('confirmationEmailSubject', 0, 1000) &&
+        isValidOptionalString('confirmationEmailBody', 0, 20000) &&
         isValidMap('responses');
     }
 
@@ -415,6 +428,7 @@ service cloud.firestore {
         isValidEmail(data.email) &&
         data.membershipTier is string && data.membershipTier.size() >= 1 && data.membershipTier.size() <= 100 &&
         data.status is string && data.status.size() >= 1 && data.status.size() <= 100 &&
+        isValidOptionalString('uid', 0, 100) &&
         isValidOptionalString('phone', 0, 100) &&
         isValidOptionalString('referralCode', 0, 100) &&
         isValidOptionalString('referredBy', 0, 100) &&
@@ -432,6 +446,7 @@ service cloud.firestore {
         isValidEmail(data.email) &&
         data.membershipTier is string && data.membershipTier.size() >= 1 && data.membershipTier.size() <= 100 &&
         data.status is string && data.status.size() >= 1 && data.status.size() <= 100 &&
+        isValidOptionalString('uid', 0, 100) &&
         isValidOptionalString('phone', 0, 100) &&
         isValidOptionalString('referralCode', 0, 100) &&
         isValidOptionalString('referredBy', 0, 100) &&
@@ -515,7 +530,7 @@ service cloud.firestore {
     // Collection Match Rules (Cross-Device REST Sync & Admin Friendly)
     // ===============================================================
 
-    // 1. briefings & market_briefings: Daily NGX Pre-Market Intelligence Briefings
+    // 1. briefings, market_briefings, psa_briefings, psa_market_briefings
     match /briefings/{briefingId} {
       allow read: if true;
       allow create, update: if isValidBriefing(request.resource.data);
@@ -526,8 +541,18 @@ service cloud.firestore {
       allow create, update: if isValidBriefing(request.resource.data);
       allow delete: if true;
     }
+    match /psa_briefings/{briefingId} {
+      allow read: if true;
+      allow create, update: if isValidBriefing(request.resource.data);
+      allow delete: if true;
+    }
+    match /psa_market_briefings/{briefingId} {
+      allow read: if true;
+      allow create, update: if isValidBriefing(request.resource.data);
+      allow delete: if true;
+    }
 
-    // 2. dossiers & equity_dossiers: Monthly In-Depth Equity Valuation Dossiers
+    // 2. dossiers, equity_dossiers, psa_dossiers, psa_equity_dossiers
     match /dossiers/{dossierId} {
       allow read: if true;
       allow create, update: if isValidDossier(request.resource.data);
@@ -538,15 +563,30 @@ service cloud.firestore {
       allow create, update: if isValidDossier(request.resource.data);
       allow delete: if true;
     }
+    match /psa_dossiers/{dossierId} {
+      allow read: if true;
+      allow create, update: if isValidDossier(request.resource.data);
+      allow delete: if true;
+    }
+    match /psa_equity_dossiers/{dossierId} {
+      allow read: if true;
+      allow create, update: if isValidDossier(request.resource.data);
+      allow delete: if true;
+    }
 
-    // 3. chronicles: Daily Financial Chronicle Newspapers
+    // 3. chronicles & psa_chronicles: Daily Financial Chronicle Newspapers
     match /chronicles/{chronicleId} {
       allow read: if true;
       allow create, update: if isValidChronicle(request.resource.data);
       allow delete: if true;
     }
+    match /psa_chronicles/{chronicleId} {
+      allow read: if true;
+      allow create, update: if isValidChronicle(request.resource.data);
+      allow delete: if true;
+    }
 
-    // 4. research_reports & reports: Equity Research Notes & Valuation Models
+    // 4. research_reports, reports, psa_reports, psa_research_reports
     match /research_reports/{reportId} {
       allow read: if true;
       allow create, update: if isValidResearchReport(request.resource.data);
@@ -557,85 +597,147 @@ service cloud.firestore {
       allow create, update: if isValidResearchReport(request.resource.data);
       allow delete: if true;
     }
+    match /psa_reports/{reportId} {
+      allow read: if true;
+      allow create, update: if isValidResearchReport(request.resource.data);
+      allow delete: if true;
+    }
+    match /psa_research_reports/{reportId} {
+      allow read: if true;
+      allow create, update: if isValidResearchReport(request.resource.data);
+      allow delete: if true;
+    }
 
-    // 5. events: Masterclasses and Training Programs (e.g. FMVA)
-    // Allows full unrestricted admin editing across desktop, tablet, and mobile
+    // 5. events & psa_events: Masterclasses and Training Programs (e.g. FMVA)
     match /events/{eventId} {
       allow read, write: if true;
     }
+    match /psa_events/{eventId} {
+      allow read, write: if true;
+    }
 
-    // 6. event_registrations: Registrations for Active Events
+    // 6. event_registrations & psa_event_registrations: Registrations for Active Events
     match /event_registrations/{registrationId} {
       allow read: if true;
       allow create, update: if isValidEventRegistration(request.resource.data);
       allow delete: if true;
     }
+    match /psa_event_registrations/{registrationId} {
+      allow read: if true;
+      allow create, update: if isValidEventRegistration(request.resource.data);
+      allow delete: if true;
+    }
 
-    // 7. members: Member Directory and Analyst Circle Applications
+    // 7. members & psa_members: Member Directory and Analyst Circle Applications
     match /members/{memberId} {
       allow read: if true;
       allow create: if isValidMemberCreate(memberId, request.resource.data);
       allow update: if isValidMemberUpdate(request.resource.data);
       allow delete: if true;
     }
+    match /psa_members/{memberId} {
+      allow read: if true;
+      allow create: if isValidMemberCreate(memberId, request.resource.data);
+      allow update: if isValidMemberUpdate(request.resource.data);
+      allow delete: if true;
+    }
 
-    // 8. site_settings: Branding, Official Logo, and Marquee Alerts
+    // 8. site_settings & psa_site_settings: Branding, Official Logo, and Marquee Alerts
     match /site_settings/{settingId} {
       allow read, write: if true;
     }
+    match /psa_site_settings/{settingId} {
+      allow read, write: if true;
+    }
 
-    // 9. announcements: News ticker and urgency popup alerts
+    // 9. announcements & psa_announcements: News ticker and urgency popup alerts
     match /announcements/{announcementId} {
       allow read: if true;
       allow create, update: if isValidAnnouncement(request.resource.data);
       allow delete: if true;
     }
+    match /psa_announcements/{announcementId} {
+      allow read: if true;
+      allow create, update: if isValidAnnouncement(request.resource.data);
+      allow delete: if true;
+    }
 
-    // 10. videos: PSA Lens educational videos
+    // 10. videos & psa_videos: PSA Lens educational videos
     match /videos/{videoId} {
       allow read: if true;
       allow create, update: if isValidVideo(request.resource.data);
       allow delete: if true;
     }
+    match /psa_videos/{videoId} {
+      allow read: if true;
+      allow create, update: if isValidVideo(request.resource.data);
+      allow delete: if true;
+    }
 
-    // 11. contact_submissions: Institutional and general inquiries
+    // 11. contact_submissions & psa_contact_submissions: Institutional and general inquiries
     match /contact_submissions/{submissionId} {
       allow read: if true;
       allow create: if isValidContactSubmission(request.resource.data);
       allow update, delete: if true;
     }
+    match /psa_contact_submissions/{submissionId} {
+      allow read: if true;
+      allow create: if isValidContactSubmission(request.resource.data);
+      allow update, delete: if true;
+    }
 
-    // 12. newsletter_subscribers: Email dispatch subscribers
+    // 12. newsletter_subscribers & psa_newsletter_subscribers: Email dispatch subscribers
     match /newsletter_subscribers/{subscriberId} {
       allow read: if true;
       allow create: if isValidSubscriber(request.resource.data);
       allow update, delete: if true;
     }
+    match /psa_newsletter_subscribers/{subscriberId} {
+      allow read: if true;
+      allow create: if isValidSubscriber(request.resource.data);
+      allow update, delete: if true;
+    }
 
-    // 13. subscriber_leads: Research tear sheet download leads
+    // 13. subscriber_leads & psa_subscriber_leads: Research tear sheet download leads
     match /subscriber_leads/{leadId} {
       allow read: if true;
       allow create: if isValidSubscriberLead(request.resource.data);
       allow update, delete: if true;
     }
+    match /psa_subscriber_leads/{leadId} {
+      allow read: if true;
+      allow create: if isValidSubscriberLead(request.resource.data);
+      allow update, delete: if true;
+    }
 
-    // 14. staff_members, resource_comments, download_logs
+    // 14. staff_members & psa_staff_members
     match /staff_members/{staffId} {
       allow read, write: if true;
     }
+    match /psa_staff_members/{staffId} {
+      allow read, write: if true;
+    }
+
+    // 15. resource_comments & psa_resource_comments
     match /resource_comments/{commentId} {
       allow read, write: if true;
     }
+    match /psa_resource_comments/{commentId} {
+      allow read, write: if true;
+    }
+
+    // 16. download_logs & psa_download_logs
     match /download_logs/{logId} {
       allow read, write: if true;
     }
-
-    // 15. mail: Firebase Trigger Email Queue
-    match /mail/{mailId} {
+    match /psa_download_logs/{logId} {
       allow read, write: if true;
     }
 
-    // 16. email_dispatches & psa_email_dispatches: Outbound email transmission logs
+    // 17. mail, email_dispatches, psa_email_dispatches
+    match /mail/{mailId} {
+      allow read, write: if true;
+    }
     match /email_dispatches/{dispatchId} {
       allow read, write: if true;
     }
@@ -643,7 +745,7 @@ service cloud.firestore {
       allow read, write: if true;
     }
 
-    // 17. services & psa_services: Institutional service offerings
+    // 18. services & psa_services: Institutional service offerings
     match /services/{serviceId} {
       allow read, write: if true;
     }
@@ -651,11 +753,27 @@ service cloud.firestore {
       allow read, write: if true;
     }
 
-    // 18. storage_files & psa_storage_files: Uploaded research files and models
+    // 19. storage_files & psa_storage_files: Uploaded research files and models
     match /storage_files/{fileId} {
       allow read, write: if true;
     }
     match /psa_storage_files/{fileId} {
+      allow read, write: if true;
+    }
+
+    // 20. google_ads_config & psa_google_ads_config: AdSense configuration
+    match /google_ads_config/{configId} {
+      allow read, write: if true;
+    }
+    match /psa_google_ads_config/{configId} {
+      allow read, write: if true;
+    }
+
+    // 21. security_audit_logs & psa_security_audit_logs: Security telemetry logs
+    match /security_audit_logs/{logId} {
+      allow read, write: if true;
+    }
+    match /psa_security_audit_logs/{logId} {
       allow read, write: if true;
     }
 

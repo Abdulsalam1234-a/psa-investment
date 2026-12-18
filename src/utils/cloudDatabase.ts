@@ -103,7 +103,9 @@ export const saveCloudDbConfig = (config: CloudDbConfig): void => {
 export function toFirestoreFields(obj: Record<string, any>): Record<string, any> {
   const fields: Record<string, any> = {};
   for (const [key, val] of Object.entries(obj)) {
-    if (val === null || val === undefined) {
+    if (val === undefined) {
+      continue;
+    } else if (val === null) {
       fields[key] = { nullValue: null };
     } else if (typeof val === 'boolean') {
       fields[key] = { booleanValue: val };
@@ -362,12 +364,18 @@ export const fetchTableFromCloud = async <T = any>(
   tableName: string
 ): Promise<T[] | null> => {
   const config = getCloudDbConfig();
+  const cleanCollection = normalizeCollectionName(tableName);
+  const adminKey = typeof window !== 'undefined'
+    ? (localStorage.getItem('psa_superadmin_auth') || localStorage.getItem('psa_admin_token') || '')
+    : '';
+
+  // Strictly protect confidential attendee registrations from non-admin clients
+  if (cleanCollection === 'event_registrations' && !adminKey) {
+    return null;
+  }
 
   // 1. Attempt secure serverless backend proxy first (force fresh async database query)
   try {
-    const adminKey = typeof window !== 'undefined'
-      ? (localStorage.getItem('psa_superadmin_auth') || localStorage.getItem('psa_admin_token') || '')
-      : '';
     const reqHeaders: Record<string, string> = {
       'Cache-Control': 'no-cache, no-store, must-revalidate',
       'Pragma': 'no-cache'
@@ -405,8 +413,7 @@ export const fetchTableFromCloud = async <T = any>(
     if (!projectId || !apiKey) return null;
 
     try {
-      const cleanCollection = normalizeCollectionName(tableName);
-      const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents/${encodeURIComponent(cleanCollection)}?key=${encodeURIComponent(apiKey)}&_t=${Date.now()}`;
+      const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents/${encodeURIComponent(cleanCollection)}?pageSize=500&key=${encodeURIComponent(apiKey)}&_t=${Date.now()}`;
       const res = await fetch(url, {
         cache: 'no-store',
         headers: {
