@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import {
   ResearchReport,
   LearningVideo,
@@ -23,24 +23,9 @@ import {
   SubscriberLead
 } from '../types';
 import {
-  INITIAL_SERVICES,
-  INITIAL_REPORTS,
-  INITIAL_VIDEOS,
-  INITIAL_MEMBERS,
-  INITIAL_STORAGE_FILES,
-  INITIAL_DOWNLOAD_LOGS,
-  INITIAL_SUBSCRIBERS,
-  INITIAL_STAFF,
-  INITIAL_COMMENTS,
-  INITIAL_EVENTS,
-  INITIAL_EVENT_REGISTRATIONS,
-  INITIAL_ANNOUNCEMENTS,
   INITIAL_ADS_CONFIG,
   INITIAL_SITE_SETTINGS
 } from '../data/initialData';
-import { INITIAL_CHRONICLES } from '../data/initialChronicles';
-import { INITIAL_EQUITY_DOSSIERS } from '../data/dossiersData';
-import { INITIAL_MARKET_BRIEFINGS } from '../data/briefingsData';
 import { parseRawChronicle } from '../utils/chronicleParser';
 import {
   fetchTableFromCloud,
@@ -154,225 +139,79 @@ interface DataContextType {
   getPublicViews: (rawViews: number) => number;
   getPublicDownloads: (rawDownloads: number) => number;
   logUserActivity: (uid: string, action: string, details?: string) => Promise<void>;
-  refreshData: () => Promise<void>;
+  refreshData: (silent?: boolean) => Promise<void>;
 }
 
 const DataContext = createContext<DataContextType | undefined>(undefined);
 
+const LEGACY_LOCAL_CACHE_KEYS = [
+  'psa_reports',
+  'psa_videos',
+  'psa_members',
+  'psa_services',
+  'psa_contact_submissions',
+  'psa_download_logs',
+  'psa_email_dispatches',
+  'psa_storage_files',
+  'psa_newsletter_subscribers',
+  'psa_chronicles',
+  'psa_staff_members',
+  'psa_resource_comments',
+  'psa_events',
+  'psa_event_registrations',
+  'psa_announcements',
+  'psa_google_ads_config',
+  'psa_site_settings',
+  'psa_equity_dossiers',
+  'psa_market_briefings',
+  'psa_subscriber_leads'
+];
+
 export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [reports, setReports] = useState<ResearchReport[]>(() => {
-    const saved = localStorage.getItem('psa_reports');
-    return saved ? JSON.parse(saved) : [];
-  });
+  const [reports, setReports] = useState<ResearchReport[]>([]);
+  const [videos, setVideos] = useState<LearningVideo[]>([]);
+  const [members, setMembers] = useState<Member[]>([]);
+  const [services, setServices] = useState<ServiceItem[]>([]);
+  const [contactSubmissions, setContactSubmissions] = useState<ContactSubmission[]>([]);
+  const [downloadLogs, setDownloadLogs] = useState<DownloadLog[]>([]);
+  const [emailLogs, setEmailLogs] = useState<EmailDispatch[]>([]);
+  const [storageFiles, setStorageFiles] = useState<StorageFile[]>([]);
+  const [subscribers, setSubscribers] = useState<NewsletterSubscriber[]>([]);
+  const [chronicles, setChronicles] = useState<ChronicleEdition[]>([]);
+  const [staffMembers, setStaffMembers] = useState<StaffMember[]>([]);
+  const [comments, setComments] = useState<ResourceComment[]>([]);
+  const [events, setEvents] = useState<EventProgram[]>([]);
+  const [eventRegistrations, setEventRegistrations] = useState<EventRegistration[]>([]);
+  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
+  const [googleAdsConfig, setGoogleAdsConfig] = useState<GoogleAdsConfig>(INITIAL_ADS_CONFIG);
+  const [siteSettings, setSiteSettings] = useState<SiteSettings>(INITIAL_SITE_SETTINGS);
+  const [equityDossiers, setEquityDossiers] = useState<EquityDossier[]>([]);
+  const [marketBriefings, setMarketBriefings] = useState<MarketBriefing[]>([]);
+  const [subscriberLeads, setSubscriberLeads] = useState<SubscriberLead[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
+  const syncInFlightRef = useRef<boolean>(false);
 
-  const [videos, setVideos] = useState<LearningVideo[]>(() => {
-    const saved = localStorage.getItem('psa_videos');
-    return saved ? JSON.parse(saved) : INITIAL_VIDEOS;
-  });
-
-  const [members, setMembers] = useState<Member[]>(() => {
-    const saved = localStorage.getItem('psa_members');
-    return saved ? JSON.parse(saved) : [];
-  });
-
-  const [services, setServices] = useState<ServiceItem[]>(() => {
+  // Purge legacy client-side data caches on mount so all views always render live server state
+  useEffect(() => {
     try {
-      const saved = localStorage.getItem('psa_services');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      for (const key of LEGACY_LOCAL_CACHE_KEYS) {
+        localStorage.removeItem(key);
       }
-    } catch {
-      // fallback
-    }
-    return INITIAL_SERVICES;
-  });
-
-  useEffect(() => {
-    localStorage.setItem('psa_services', JSON.stringify(services));
-  }, [services]);
-
-  const [contactSubmissions, setContactSubmissions] = useState<ContactSubmission[]>(() => {
-    const saved = localStorage.getItem('psa_contact_submissions');
-    return saved ? JSON.parse(saved) : [];
-  });
-
-  const [downloadLogs, setDownloadLogs] = useState<DownloadLog[]>(() => {
-    const saved = localStorage.getItem('psa_download_logs');
-    return saved ? JSON.parse(saved) : INITIAL_DOWNLOAD_LOGS;
-  });
-
-  const [emailLogs, setEmailLogs] = useState<EmailDispatch[]>(() => {
-    const saved = localStorage.getItem('psa_email_dispatches');
-    return saved ? JSON.parse(saved) : [];
-  });
-
-  const [storageFiles, setStorageFiles] = useState<StorageFile[]>(() => {
-    const saved = localStorage.getItem('psa_storage_files');
-    return saved ? JSON.parse(saved) : INITIAL_STORAGE_FILES;
-  });
-
-  const [subscribers, setSubscribers] = useState<NewsletterSubscriber[]>(() => {
-    const saved = localStorage.getItem('psa_newsletter_subscribers');
-    return saved ? JSON.parse(saved) : INITIAL_SUBSCRIBERS;
-  });
-
-  const [chronicles, setChronicles] = useState<ChronicleEdition[]>(() => {
-    const saved = localStorage.getItem('psa_chronicles');
-    return saved ? JSON.parse(saved) : [];
-  });
-
-  const [staffMembers, setStaffMembers] = useState<StaffMember[]>(() => {
-    const saved = localStorage.getItem('psa_staff_members');
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          // Merge missing properties from INITIAL_STAFF (e.g. showOnAboutPage, bio, avatarUrl)
-          return parsed.map((m: any) => {
-            const init = INITIAL_STAFF.find(is => is.id === m.id);
-            return {
-              ...init,
-              ...m,
-              showOnAboutPage: m.showOnAboutPage !== undefined ? m.showOnAboutPage : (init?.showOnAboutPage ?? false),
-              bio: m.bio || init?.bio || m.notes || '',
-              avatarUrl: m.avatarUrl || init?.avatarUrl || ''
-            };
-          });
+      const keysToRemove: string[] = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith('psa_docx_')) {
+          keysToRemove.push(k);
         }
-      } catch (e) {
-        console.error('Failed to parse psa_staff_members', e);
       }
+      keysToRemove.forEach(k => localStorage.removeItem(k));
+    } catch {
+      // ignore storage access issues
     }
-    return INITIAL_STAFF;
-  });
+  }, []);
 
-  const [comments, setComments] = useState<ResourceComment[]>(() => {
-    const saved = localStorage.getItem('psa_resource_comments');
-    return saved ? JSON.parse(saved) : INITIAL_COMMENTS;
-  });
-
-  const [events, setEvents] = useState<EventProgram[]>(() => {
-    const saved = localStorage.getItem('psa_events');
-    return saved ? JSON.parse(saved) : INITIAL_EVENTS;
-  });
-
-  const [eventRegistrations, setEventRegistrations] = useState<EventRegistration[]>(() => {
-    const saved = localStorage.getItem('psa_event_registrations');
-    return saved ? JSON.parse(saved) : [];
-  });
-
-  const [announcements, setAnnouncements] = useState<Announcement[]>(() => {
-    const saved = localStorage.getItem('psa_announcements');
-    return saved ? JSON.parse(saved) : [];
-  });
-
-  const [googleAdsConfig, setGoogleAdsConfig] = useState<GoogleAdsConfig>(() => {
-    const saved = localStorage.getItem('psa_google_ads_config');
-    return saved ? JSON.parse(saved) : INITIAL_ADS_CONFIG;
-  });
-
-  const [siteSettings, setSiteSettings] = useState<SiteSettings>(() => {
-    const saved = localStorage.getItem('psa_site_settings');
-    return saved ? { ...INITIAL_SITE_SETTINGS, ...JSON.parse(saved) } : INITIAL_SITE_SETTINGS;
-  });
-
-  // Equity Dossiers & Market Briefings States
-  const [equityDossiers, setEquityDossiers] = useState<EquityDossier[]>(() => {
-    const saved = localStorage.getItem('psa_equity_dossiers');
-    return saved ? JSON.parse(saved) : [];
-  });
-
-  const [marketBriefings, setMarketBriefings] = useState<MarketBriefing[]>(() => {
-    const saved = localStorage.getItem('psa_market_briefings');
-    return saved ? JSON.parse(saved) : [];
-  });
-
-  const [subscriberLeads, setSubscriberLeads] = useState<SubscriberLead[]>(() => {
-    const saved = localStorage.getItem('psa_subscriber_leads');
-    return saved ? JSON.parse(saved) : [];
-  });
-
-  const [loading, setLoading] = useState<boolean>(false);
-
-  // Sync state to local storage
+  // Sync dynamic browser title & meta tags from cloud siteSettings
   useEffect(() => {
-    localStorage.setItem('psa_equity_dossiers', JSON.stringify(equityDossiers));
-  }, [equityDossiers]);
-
-  useEffect(() => {
-    localStorage.setItem('psa_market_briefings', JSON.stringify(marketBriefings));
-  }, [marketBriefings]);
-
-  useEffect(() => {
-    localStorage.setItem('psa_subscriber_leads', JSON.stringify(subscriberLeads));
-  }, [subscriberLeads]);
-
-  // Sync state to local storage
-  useEffect(() => {
-    localStorage.setItem('psa_reports', JSON.stringify(reports));
-  }, [reports]);
-
-  useEffect(() => {
-    localStorage.setItem('psa_videos', JSON.stringify(videos));
-  }, [videos]);
-
-  useEffect(() => {
-    localStorage.setItem('psa_members', JSON.stringify(members));
-  }, [members]);
-
-  useEffect(() => {
-    localStorage.setItem('psa_contact_submissions', JSON.stringify(contactSubmissions));
-  }, [contactSubmissions]);
-
-  useEffect(() => {
-    localStorage.setItem('psa_download_logs', JSON.stringify(downloadLogs));
-  }, [downloadLogs]);
-
-  useEffect(() => {
-    localStorage.setItem('psa_email_dispatches', JSON.stringify(emailLogs));
-  }, [emailLogs]);
-
-  useEffect(() => {
-    localStorage.setItem('psa_storage_files', JSON.stringify(storageFiles));
-  }, [storageFiles]);
-
-  useEffect(() => {
-    localStorage.setItem('psa_newsletter_subscribers', JSON.stringify(subscribers));
-  }, [subscribers]);
-
-  useEffect(() => {
-    localStorage.setItem('psa_chronicles', JSON.stringify(chronicles));
-  }, [chronicles]);
-
-  useEffect(() => {
-    localStorage.setItem('psa_staff_members', JSON.stringify(staffMembers));
-  }, [staffMembers]);
-
-  useEffect(() => {
-    localStorage.setItem('psa_resource_comments', JSON.stringify(comments));
-  }, [comments]);
-
-  useEffect(() => {
-    localStorage.setItem('psa_events', JSON.stringify(events));
-  }, [events]);
-
-  useEffect(() => {
-    localStorage.setItem('psa_event_registrations', JSON.stringify(eventRegistrations));
-  }, [eventRegistrations]);
-
-  useEffect(() => {
-    localStorage.setItem('psa_announcements', JSON.stringify(announcements));
-  }, [announcements]);
-
-  useEffect(() => {
-    localStorage.setItem('psa_google_ads_config', JSON.stringify(googleAdsConfig));
-  }, [googleAdsConfig]);
-
-  // Sync siteSettings to localStorage and dynamic browser title & meta tags
-  useEffect(() => {
-    localStorage.setItem('psa_site_settings', JSON.stringify(siteSettings));
-
     try {
       if (typeof document !== 'undefined') {
         // Dynamic Browser Title Tab
@@ -1204,16 +1043,8 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       .replace(/[^a-z0-9]+/g, '-')
       .slice(0, 50);
 
-    // Preserve the original docx data URL directly so any user on any device can download the exact file
+    // Preserve the original docx data URL directly on the cloud record so any user on any device can download the exact file
     const safeDocxUrl = data.docxUrl || `/transcripts/${slug}.docx`;
-
-    if (data.docxUrl && data.docxUrl.startsWith('data:')) {
-      try {
-        localStorage.setItem(`psa_docx_${chronicleId}`, data.docxUrl);
-      } catch (e) {
-        console.warn('Local docx caching notice:', e);
-      }
-    }
 
     const newChronicle: ChronicleEdition = {
       id: chronicleId,
@@ -1612,7 +1443,6 @@ https://psainvestment.com.ng`;
   const updateGoogleAdsConfig = (config: Partial<GoogleAdsConfig>) => {
     const updated = { ...googleAdsConfig, ...config };
     setGoogleAdsConfig(updated);
-    localStorage.setItem('psa_google_ads_config', JSON.stringify(updated));
     syncRecordToCloud('psa_google_ads_config', { id: 'default', ...updated }).catch(e => console.warn(e));
     logSecurityEvent(
       'Google Ads Configuration Updated',
@@ -1642,7 +1472,6 @@ https://psainvestment.com.ng`;
     setServices(prev => {
       const exists = prev.some(s => s.id === id);
       const updated = exists ? prev.map(s => s.id === id ? newService : s) : [...prev, newService];
-      localStorage.setItem('psa_services', JSON.stringify(updated));
       return updated;
     });
 
@@ -1664,11 +1493,7 @@ https://psainvestment.com.ng`;
   };
 
   const deleteService = async (id: string): Promise<void> => {
-    setServices(prev => {
-      const updated = prev.filter(s => s.id !== id);
-      localStorage.setItem('psa_services', JSON.stringify(updated));
-      return updated;
-    });
+    setServices(prev => prev.filter(s => s.id !== id));
 
     try {
       await deleteRecordFromCloud('psa_services', id);
@@ -1703,11 +1528,7 @@ https://psainvestment.com.ng`;
       return false;
     }
 
-    setEventRegistrations(prev => {
-      const updated = prev.filter(r => r.id !== id);
-      localStorage.setItem('psa_event_registrations', JSON.stringify(updated));
-      return updated;
-    });
+    setEventRegistrations(prev => prev.filter(r => r.id !== id));
 
     try {
       await deleteRecordFromCloud('psa_event_registrations', id);
@@ -1851,7 +1672,6 @@ https://psainvestment.com.ng`;
   const updateSiteSettings = async (settings: Partial<SiteSettings>) => {
     const updatedSettings: SiteSettings = { ...siteSettings, ...settings };
     setSiteSettings(updatedSettings);
-    localStorage.setItem('psa_site_settings', JSON.stringify(updatedSettings));
     await syncRecordToCloud('psa_site_settings', { id: 'default', ...updatedSettings }).catch(e => console.warn(e));
     logSecurityEvent(
       'Site Branding & Settings Updated',
@@ -1868,9 +1688,7 @@ https://psainvestment.com.ng`;
       if (exists) {
         return prev.map(m => m.uid === newMember.uid ? newMember : m);
       }
-      const updated = [newMember, ...prev];
-      localStorage.setItem('psa_members', JSON.stringify(updated));
-      return updated;
+      return [newMember, ...prev];
     });
 
     // Create high-priority admin alert in Announcements
@@ -1940,8 +1758,14 @@ https://psainvestment.com.ng`;
     }
   };
 
-  const refreshData = async () => {
-    setLoading(true);
+  const refreshData = useCallback(async (silent = false) => {
+    if (silent && syncInFlightRef.current) {
+      return;
+    }
+    syncInFlightRef.current = true;
+    if (!silent) {
+      setLoading(true);
+    }
     try {
       const [
         cloudChronicles,
@@ -1992,29 +1816,24 @@ https://psainvestment.com.ng`;
           (a, b) => new Date(b.createdAt || b.publishedAt).getTime() - new Date(a.createdAt || a.publishedAt).getTime()
         );
         setChronicles(sorted);
-        localStorage.setItem('psa_chronicles', JSON.stringify(sorted));
       }
 
-      if (cloudDossiers.status === 'fulfilled' && Array.isArray(cloudDossiers.value) && cloudDossiers.value.length > 0) {
+      if (cloudDossiers.status === 'fulfilled' && Array.isArray(cloudDossiers.value)) {
         const sorted = [...cloudDossiers.value].sort(
           (a, b) => new Date(b.publishedAt || b.updatedAt).getTime() - new Date(a.publishedAt || a.updatedAt).getTime()
         );
         setEquityDossiers(sorted);
-        localStorage.setItem('psa_equity_dossiers', JSON.stringify(sorted));
       }
 
-      if (cloudBriefings.status === 'fulfilled' && Array.isArray(cloudBriefings.value) && cloudBriefings.value.length > 0) {
+      if (cloudBriefings.status === 'fulfilled' && Array.isArray(cloudBriefings.value)) {
         const sorted = [...cloudBriefings.value].sort(
           (a, b) => new Date(b.publishedAt || b.date).getTime() - new Date(a.publishedAt || a.date).getTime()
         );
         setMarketBriefings(sorted);
-        localStorage.setItem('psa_market_briefings', JSON.stringify(sorted));
       }
 
       if (cloudEvents.status === 'fulfilled' && Array.isArray(cloudEvents.value)) {
-        const items = cloudEvents.value.length > 0 ? cloudEvents.value : INITIAL_EVENTS;
-        setEvents(items);
-        localStorage.setItem('psa_events', JSON.stringify(items));
+        setEvents(cloudEvents.value);
       }
 
       if (cloudRegistrations.status === 'fulfilled' && Array.isArray(cloudRegistrations.value)) {
@@ -2022,151 +1841,156 @@ https://psainvestment.com.ng`;
           (a, b) => new Date(b.registeredAt).getTime() - new Date(a.registeredAt).getTime()
         );
         setEventRegistrations(sorted);
-        localStorage.setItem('psa_event_registrations', JSON.stringify(sorted));
       }
 
-      if (cloudMembers.status === 'fulfilled' && Array.isArray(cloudMembers.value) && cloudMembers.value.length > 0) {
+      if (cloudMembers.status === 'fulfilled' && Array.isArray(cloudMembers.value)) {
         const sorted = [...cloudMembers.value].sort(
           (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
         );
         setMembers(sorted);
-        localStorage.setItem('psa_members', JSON.stringify(sorted));
       }
 
-      if (cloudReports.status === 'fulfilled' && Array.isArray(cloudReports.value) && cloudReports.value.length > 0) {
+      if (cloudReports.status === 'fulfilled' && Array.isArray(cloudReports.value)) {
         const sorted = [...cloudReports.value].sort(
           (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
         );
         setReports(sorted);
-        localStorage.setItem('psa_reports', JSON.stringify(sorted));
       }
 
       if (cloudSiteSettings.status === 'fulfilled' && Array.isArray(cloudSiteSettings.value) && cloudSiteSettings.value.length > 0) {
         const remote = cloudSiteSettings.value[0];
         if (remote) {
-          setSiteSettings(prev => {
-            const merged = { ...prev, ...remote };
-            localStorage.setItem('psa_site_settings', JSON.stringify(merged));
-            return merged;
-          });
+          setSiteSettings({ ...INITIAL_SITE_SETTINGS, ...remote });
         }
       }
 
       if (cloudAnnouncements.status === 'fulfilled' && Array.isArray(cloudAnnouncements.value)) {
-        const sorted = [...cloudAnnouncements.value].sort(
-          (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-        );
+        let dismissedIds: string[] = [];
+        try {
+          dismissedIds = JSON.parse(localStorage.getItem('psa_dismissed_announcements') || '[]');
+        } catch {
+          dismissedIds = [];
+        }
+        const sorted = [...cloudAnnouncements.value]
+          .map(a => ({ ...a, dismissed: Boolean(a.dismissed || dismissedIds.includes(a.id)) }))
+          .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
         setAnnouncements(sorted);
-        localStorage.setItem('psa_announcements', JSON.stringify(sorted));
       }
 
       if (cloudVideos.status === 'fulfilled' && Array.isArray(cloudVideos.value)) {
-        const items = cloudVideos.value.length > 0 ? cloudVideos.value : INITIAL_VIDEOS;
-        setVideos(items);
-        localStorage.setItem('psa_videos', JSON.stringify(items));
+        setVideos(cloudVideos.value);
       }
 
-      if (cloudContact.status === 'fulfilled' && Array.isArray(cloudContact.value) && cloudContact.value.length > 0) {
+      if (cloudContact.status === 'fulfilled' && Array.isArray(cloudContact.value)) {
         const sorted = [...cloudContact.value].sort(
           (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
         );
         setContactSubmissions(sorted);
-        localStorage.setItem('psa_contact_submissions', JSON.stringify(sorted));
       }
 
-      if (cloudServices.status === 'fulfilled' && Array.isArray(cloudServices.value) && cloudServices.value.length > 0) {
+      if (cloudServices.status === 'fulfilled' && Array.isArray(cloudServices.value)) {
         const sorted = [...cloudServices.value].sort((a, b) => (a.order || 0) - (b.order || 0));
         setServices(sorted);
-        localStorage.setItem('psa_services', JSON.stringify(sorted));
       }
 
-      if (cloudStorage.status === 'fulfilled' && Array.isArray(cloudStorage.value) && cloudStorage.value.length > 0) {
+      if (cloudStorage.status === 'fulfilled' && Array.isArray(cloudStorage.value)) {
         const sorted = [...cloudStorage.value].sort(
           (a, b) => new Date(b.uploadedAt).getTime() - new Date(a.uploadedAt).getTime()
         );
         setStorageFiles(sorted);
-        localStorage.setItem('psa_storage_files', JSON.stringify(sorted));
       }
 
-      if (cloudStaff.status === 'fulfilled' && Array.isArray(cloudStaff.value) && cloudStaff.value.length > 0) {
-        const merged = cloudStaff.value.map((m: any) => {
-          const init = INITIAL_STAFF.find(is => is.id === m.id);
-          return {
-            ...init,
-            ...m,
-            showOnAboutPage: m.showOnAboutPage !== undefined ? m.showOnAboutPage : (init?.showOnAboutPage ?? false),
-            bio: m.bio || init?.bio || m.notes || '',
-            avatarUrl: m.avatarUrl || init?.avatarUrl || ''
-          };
-        });
-        setStaffMembers(merged);
-        localStorage.setItem('psa_staff_members', JSON.stringify(merged));
+      if (cloudStaff.status === 'fulfilled' && Array.isArray(cloudStaff.value)) {
+        const normalized = cloudStaff.value.map((m: any) => ({
+          ...m,
+          showOnAboutPage: m.showOnAboutPage ?? false,
+          bio: m.bio || m.notes || '',
+          avatarUrl: m.avatarUrl || ''
+        }));
+        setStaffMembers(normalized);
       }
 
-      if (cloudDownloads.status === 'fulfilled' && Array.isArray(cloudDownloads.value) && cloudDownloads.value.length > 0) {
+      if (cloudDownloads.status === 'fulfilled' && Array.isArray(cloudDownloads.value)) {
         const sorted = [...cloudDownloads.value].sort(
           (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
         );
         setDownloadLogs(sorted);
-        localStorage.setItem('psa_download_logs', JSON.stringify(sorted));
       }
 
-      if (cloudSubscribers.status === 'fulfilled' && Array.isArray(cloudSubscribers.value) && cloudSubscribers.value.length > 0) {
+      if (cloudSubscribers.status === 'fulfilled' && Array.isArray(cloudSubscribers.value)) {
         setSubscribers(cloudSubscribers.value);
-        localStorage.setItem('psa_newsletter_subscribers', JSON.stringify(cloudSubscribers.value));
       }
 
-      if (cloudLeads.status === 'fulfilled' && Array.isArray(cloudLeads.value) && cloudLeads.value.length > 0) {
+      if (cloudLeads.status === 'fulfilled' && Array.isArray(cloudLeads.value)) {
         setSubscriberLeads(cloudLeads.value);
-        localStorage.setItem('psa_subscriber_leads', JSON.stringify(cloudLeads.value));
       }
 
-      if (cloudEmails.status === 'fulfilled' && Array.isArray(cloudEmails.value) && cloudEmails.value.length > 0) {
+      if (cloudEmails.status === 'fulfilled' && Array.isArray(cloudEmails.value)) {
         const sorted = [...cloudEmails.value].sort(
           (a, b) => new Date(b.sentAt).getTime() - new Date(a.sentAt).getTime()
         );
         setEmailLogs(sorted);
-        localStorage.setItem('psa_email_dispatches', JSON.stringify(sorted));
       }
 
-      if (cloudComments.status === 'fulfilled' && Array.isArray(cloudComments.value) && cloudComments.value.length > 0) {
+      if (cloudComments.status === 'fulfilled' && Array.isArray(cloudComments.value)) {
         const sorted = [...cloudComments.value].sort(
           (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
         );
         setComments(sorted);
-        localStorage.setItem('psa_resource_comments', JSON.stringify(sorted));
       }
 
       if (cloudAdsConfig.status === 'fulfilled' && Array.isArray(cloudAdsConfig.value) && cloudAdsConfig.value.length > 0) {
         const remoteAds = cloudAdsConfig.value[0];
         if (remoteAds) {
-          setGoogleAdsConfig(prev => {
-            const merged = { ...prev, ...remoteAds };
-            localStorage.setItem('psa_google_ads_config', JSON.stringify(merged));
-            return merged;
-          });
+          setGoogleAdsConfig(prev => ({ ...prev, ...remoteAds }));
         }
       }
     } catch (e) {
       console.warn('Database cloud synchronization error:', e);
     } finally {
+      syncInFlightRef.current = false;
       setLoading(false);
     }
-  };
-
-  // Initial cloud sync on mount + immediate re-sync upon Super Admin login or data updates
-  useEffect(() => {
-    refreshData();
-    const handleReSync = () => {
-      refreshData();
-    };
-    window.addEventListener('psa-admin-authenticated', handleReSync);
-    window.addEventListener('psa-data-refresh', handleReSync);
-    return () => {
-      window.removeEventListener('psa-admin-authenticated', handleReSync);
-      window.removeEventListener('psa-data-refresh', handleReSync);
-    };
   }, []);
+
+  // Initial cloud sync + live asynchronous background polling, visibility, focus & online re-sync
+  useEffect(() => {
+    refreshData(false);
+    const handleSilentReSync = () => {
+      refreshData(true);
+    };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        refreshData(true);
+      }
+    };
+    const intervalId = window.setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        refreshData(true);
+      }
+    }, 15000);
+
+    const handleLogoutReset = () => {
+      setEventRegistrations([]);
+      refreshData(true);
+    };
+
+    window.addEventListener('psa-admin-authenticated', handleSilentReSync);
+    window.addEventListener('psa-admin-logged-out', handleLogoutReset);
+    window.addEventListener('psa-data-refresh', handleSilentReSync);
+    window.addEventListener('focus', handleSilentReSync);
+    window.addEventListener('online', handleSilentReSync);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener('psa-admin-authenticated', handleSilentReSync);
+      window.removeEventListener('psa-admin-logged-out', handleLogoutReset);
+      window.removeEventListener('psa-data-refresh', handleSilentReSync);
+      window.removeEventListener('focus', handleSilentReSync);
+      window.removeEventListener('online', handleSilentReSync);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [refreshData]);
 
   return (
     <DataContext.Provider

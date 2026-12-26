@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   Image,
   Upload,
@@ -30,6 +30,12 @@ export const AdminBrandingDesk: React.FC = () => {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [logoPreview, setLogoPreview] = useState<string>(siteSettings.logoUrl || '');
   const [faviconPreview, setFaviconPreview] = useState<string>(siteSettings.faviconUrl || '');
+
+  useEffect(() => {
+    setFormData({ ...siteSettings });
+    setLogoPreview(siteSettings.logoUrl || '');
+    setFaviconPreview(siteSettings.faviconUrl || '');
+  }, [siteSettings]);
 
   const logoFileInputRef = useRef<HTMLInputElement>(null);
   const faviconFileInputRef = useRef<HTMLInputElement>(null);

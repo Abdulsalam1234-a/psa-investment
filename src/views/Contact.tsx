@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Mail,
   Phone,
@@ -22,6 +22,12 @@ export const Contact: React.FC = () => {
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [service, setService] = useState(services[0]?.title || 'Investment Research and Advisory');
+
+  useEffect(() => {
+    if (services.length > 0 && !services.some(s => s.title === service)) {
+      setService(services[0].title);
+    }
+  }, [services, service]);
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -312,11 +318,17 @@ export const Contact: React.FC = () => {
                         onChange={e => setService(e.target.value)}
                         className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:border-[#C9A84C] focus:bg-white font-medium"
                       >
-                        {services.map(s => (
-                          <option key={s.id} value={s.title}>
-                            {s.title}
+                        {services.length > 0 ? (
+                          services.map(s => (
+                            <option key={s.id} value={s.title}>
+                              {s.title}
+                            </option>
+                          ))
+                        ) : (
+                          <option value="Investment Research and Advisory">
+                            Investment Research and Advisory
                           </option>
-                        ))}
+                        )}
                       </select>
                     </div>
                   </div>

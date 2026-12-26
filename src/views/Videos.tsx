@@ -17,13 +17,18 @@ interface VideosProps {
 }
 
 export const Videos: React.FC<VideosProps> = ({ onOpenAuthModal }) => {
-  const { videos, trackVideoClick, comments } = useData();
+  const { videos, trackVideoClick, comments, siteSettings, loading } = useData();
 
   const [search, setSearch] = useState('');
   const [selectedTag, setSelectedTag] = useState('All');
   const [expandedVideoId, setExpandedVideoId] = useState<string | null>(null);
 
-  const topicTags = ['All', 'Dividend Investing', 'Financial Statements', 'NGX Basics'];
+  const topicTags = [
+    'All',
+    ...Array.from(new Set(videos.map(v => v.topicTag).filter(Boolean)))
+  ];
+  const youtubeChannelUrl =
+    siteSettings?.managementTeam?.[0]?.socialLinks?.youtube || 'https://youtube.com/@psa_investment';
 
   const filteredVideos = videos.filter(v => {
     const matchesTag = selectedTag === 'All' || v.topicTag === selectedTag;
@@ -56,7 +61,7 @@ export const Videos: React.FC<VideosProps> = ({ onOpenAuthModal }) => {
 
           <div className="pt-2">
             <a
-              href="https://youtube.com/@psa_investment"
+              href={youtubeChannelUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-md transition-all hover:scale-102 cursor-pointer"
@@ -107,7 +112,12 @@ export const Videos: React.FC<VideosProps> = ({ onOpenAuthModal }) => {
 
       {/* Videos Grid */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {filteredVideos.length === 0 ? (
+        {loading && videos.length === 0 ? (
+          <div className="bg-white rounded-3xl p-12 text-center border border-slate-200 text-slate-500 space-y-2">
+            <YoutubeIcon className="w-10 h-10 text-slate-300 mx-auto" />
+            <h4 className="font-bold text-slate-700">Loading PSA Lens video catalog from server...</h4>
+          </div>
+        ) : filteredVideos.length === 0 ? (
           <div className="bg-white rounded-3xl p-12 text-center border border-slate-200 text-slate-500 space-y-2">
             <YoutubeIcon className="w-10 h-10 text-slate-300 mx-auto" />
             <h4 className="font-bold text-slate-700">No video masterclasses found.</h4>

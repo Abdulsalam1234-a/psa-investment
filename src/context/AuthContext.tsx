@@ -154,6 +154,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       const isAdminLogin = isAdminEmail(cleanEmail);
 
+      let staffList: StaffMember[] = [];
+      let matchedStaff: StaffMember | undefined;
+
       // Strict Password Verification via Cryptographic Hash Matching
       if (isAdminLogin) {
         const passHash = await computeSha256(pass);
@@ -163,16 +166,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           throw new Error('Authentication Failed: Invalid credentials for Founder & Chief Analyst account.');
         }
       } else {
-        // Check if email belongs to a staff member (local or cloud)
-        let staffList: StaffMember[] = JSON.parse(localStorage.getItem('psa_staff_members') || '[]');
-        let matchedStaff = staffList.find(s => s.email.toLowerCase() === cleanEmail && s.status === 'active');
-        if (!matchedStaff) {
-          const cloudStaff = await fetchTableFromCloud<StaffMember>('psa_staff_members');
-          if (Array.isArray(cloudStaff) && cloudStaff.length > 0) {
-            staffList = cloudStaff;
-            localStorage.setItem('psa_staff_members', JSON.stringify(cloudStaff));
-            matchedStaff = cloudStaff.find(s => s.email.toLowerCase() === cleanEmail && s.status === 'active');
-          }
+        // Fetch live staff roster directly from Cloud Firestore backend
+        const cloudStaff = await fetchTableFromCloud<StaffMember>('psa_staff_members');
+        if (Array.isArray(cloudStaff)) {
+          staffList = cloudStaff;
+          matchedStaff = cloudStaff.find(s => s.email.toLowerCase() === cleanEmail && s.status === 'active');
         }
 
         const credsStore = JSON.parse(localStorage.getItem('psa_user_credentials') || '{}');
@@ -190,16 +188,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             throw new Error('Staff security passcode must be at least 6 characters.');
           }
         } else {
-          let membersList: Member[] = JSON.parse(localStorage.getItem('psa_members') || '[]');
-          let existing = membersList.find(m => m.email.toLowerCase() === cleanEmail);
-          if (!existing) {
-            const cloudMembers = await fetchTableFromCloud<Member>('psa_members');
-            if (Array.isArray(cloudMembers) && cloudMembers.length > 0) {
-              membersList = cloudMembers;
-              localStorage.setItem('psa_members', JSON.stringify(cloudMembers));
-              existing = cloudMembers.find(m => m.email.toLowerCase() === cleanEmail);
-            }
-          }
+          // Fetch live member roster directly from Cloud Firestore backend
+          const cloudMembers = await fetchTableFromCloud<Member>('psa_members');
+          const existing = Array.isArray(cloudMembers)
+            ? cloudMembers.find(m => m.email.toLowerCase() === cleanEmail)
+            : undefined;
+
           if (!existing) {
             recordFailedAttempt(cleanEmail);
             throw new Error('Authentication Failed: Account does not exist. Please join the Analyst Circle first.');
@@ -220,9 +214,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       }
 
-      // Check if email belongs to a staff member
-      const staffList: StaffMember[] = JSON.parse(localStorage.getItem('psa_staff_members') || '[]');
-      const matchedStaff = staffList.find(s => s.email.toLowerCase() === cleanEmail && s.status === 'active');
+      if (!matchedStaff && !isAdminLogin && staffList.length === 0) {
+        const cloudStaff = await fetchTableFromCloud<StaffMember>('psa_staff_members');
+        if (Array.isArray(cloudStaff)) {
+          staffList = cloudStaff;
+          matchedStaff = cloudStaff.find(s => s.email.toLowerCase() === cleanEmail && s.status === 'active');
+        }
+      }
 
       const user: AuthUser = {
         uid: isAdminLogin ? 'admin-uid-ceo' : matchedStaff ? matchedStaff.id : 'user-' + cleanEmail.replace(/[^a-z0-9]/g, '_'),
@@ -356,16 +354,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       }
 
-      let staffList: StaffMember[] = JSON.parse(localStorage.getItem('psa_staff_members') || '[]');
-      let matchedStaff = staffList.find(s => s.email.toLowerCase() === cleanEmail);
-      if (!matchedStaff) {
-        const cloudStaff = await fetchTableFromCloud<StaffMember>('psa_staff_members');
-        if (Array.isArray(cloudStaff) && cloudStaff.length > 0) {
-          staffList = cloudStaff;
-          localStorage.setItem('psa_staff_members', JSON.stringify(cloudStaff));
-          matchedStaff = cloudStaff.find(s => s.email.toLowerCase() === cleanEmail);
-        }
-      }
+      const cloudStaff = await fetchTableFromCloud<StaffMember>('psa_staff_members');
+      const matchedStaff = Array.isArray(cloudStaff)
+        ? cloudStaff.find(s => s.email.toLowerCase() === cleanEmail)
+        : undefined;
 
       const role = designatedRole || (matchedStaff ? matchedStaff.role : 'analyst');
       const staffName = matchedStaff ? matchedStaff.fullName : cleanEmail.split('@')[0].toUpperCase();
@@ -471,11 +463,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         displayName: cleanName
       };
 
-      let existingMembers: Member[] = JSON.parse(localStorage.getItem('psa_members') || '[]');
       const cloudMembers = await fetchTableFromCloud<Member>('psa_members');
-      if (Array.isArray(cloudMembers) && cloudMembers.length > 0) {
-        existingMembers = cloudMembers;
-      }
+      const existingMembers: Member[] = Array.isArray(cloudMembers) ? cloudMembers : [];
       let profile = existingMembers.find(m => m.email.toLowerCase() === cleanEmail);
 
       if (!profile) {
@@ -492,14 +481,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString()
         };
-        existingMembers.unshift(profile);
-        localStorage.setItem('psa_members', JSON.stringify(existingMembers));
 
         // Sync new member application directly to Cloud Firestore
         await syncRecordToCloud('psa_members', profile).catch(e => console.warn(e));
 
-        // Create alert for admin and sync to Cloud Firestore
-        const announcements = JSON.parse(localStorage.getItem('psa_announcements') || '[]');
+        // Create alert for admin and sync directly to Cloud Firestore
         const newAnn = {
           id: `ann-google-${Date.now()}`,
           title: `New Google Circle Sign-Up: ${cleanName}`,
@@ -514,9 +500,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           createdAt: new Date().toISOString(),
           dismissed: false
         };
-        announcements.unshift(newAnn);
-        localStorage.setItem('psa_announcements', JSON.stringify(announcements));
-        syncRecordToCloud('psa_announcements', newAnn).catch(e => console.warn(e));
+        await syncRecordToCloud('psa_announcements', newAnn).catch(e => console.warn(e));
         window.dispatchEvent(new Event('psa-data-refresh'));
       }
 
@@ -604,14 +588,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       localStorage.setItem('psa_auth_user', JSON.stringify(user));
       localStorage.setItem('psa_member_profile', JSON.stringify(newMember));
 
-      // Save to psa_members table for Admin review & sync directly to Cloud Firestore
-      const existingMembers: Member[] = JSON.parse(localStorage.getItem('psa_members') || '[]');
-      const filtered = existingMembers.filter(m => m.email.toLowerCase() !== cleanEmail && m.uid !== newMember.uid);
-      localStorage.setItem('psa_members', JSON.stringify([newMember, ...filtered]));
+      // Sync directly to Cloud Firestore psa_members table for Admin review
       await syncRecordToCloud('psa_members', newMember).catch(e => console.warn(e));
 
-      // Log notification alert for admin and sync to Cloud Firestore
-      const announcements = JSON.parse(localStorage.getItem('psa_announcements') || '[]');
+      // Log notification alert for admin directly in Cloud Firestore
       const newAnn = {
         id: `ann-email-reg-${Date.now()}`,
         title: `New Circle Registration: ${newMember.fullName}`,
@@ -626,9 +606,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         createdAt: new Date().toISOString(),
         dismissed: false
       };
-      announcements.unshift(newAnn);
-      localStorage.setItem('psa_announcements', JSON.stringify(announcements));
-      syncRecordToCloud('psa_announcements', newAnn).catch(e => console.warn(e));
+      await syncRecordToCloud('psa_announcements', newAnn).catch(e => console.warn(e));
       window.dispatchEvent(new Event('psa-data-refresh'));
 
       // Log user activity
@@ -839,6 +817,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       localStorage.removeItem('psa_auth_user');
       localStorage.removeItem('psa_member_profile');
       localStorage.removeItem('psa_superadmin_auth');
+      localStorage.removeItem('psa_admin_token');
+      window.dispatchEvent(new Event('psa-admin-logged-out'));
+      window.dispatchEvent(new Event('psa-data-refresh'));
       logSecurityEvent('USER_LOGOUT', email, 'auth', 'User initiated clean session sign out', 'low');
     } finally {
       setLoading(false);
@@ -949,14 +930,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setMemberProfile(updated);
         localStorage.setItem('psa_member_profile', JSON.stringify(updated));
       }
-      const savedSettings = JSON.parse(localStorage.getItem('psa_site_settings') || '{}');
+      const cloudSettingsList = await fetchTableFromCloud<any>('psa_site_settings').catch(() => null);
+      const savedSettings = (Array.isArray(cloudSettingsList) && cloudSettingsList[0]) ? cloudSettingsList[0] : {};
+      const existingMgmt = Array.isArray(savedSettings.managementTeam) ? savedSettings.managementTeam : [];
+      const updatedMgmt = existingMgmt.map((m: any, idx: number) =>
+        idx === 0
+          ? {
+              ...m,
+              fullName: data.fullName || m.fullName,
+              phone: data.phone || m.phone,
+              roleTitle: data.title || m.roleTitle,
+              bio: data.bio || m.bio,
+              ...(data.photoUrl ? { photoUrl: data.photoUrl } : {})
+            }
+          : m
+      );
       const mergedSettings = {
         ...savedSettings,
         id: 'default',
         officialPhone: data.phone || savedSettings.officialPhone,
+        ...(updatedMgmt.length > 0 ? { managementTeam: updatedMgmt } : {}),
         ...(data.photoUrl ? { ceoPhotoUrl: data.photoUrl } : {})
       };
-      localStorage.setItem('psa_site_settings', JSON.stringify(mergedSettings));
       await syncRecordToCloud('psa_site_settings', mergedSettings).catch(e => console.warn(e));
       window.dispatchEvent(new Event('psa-data-refresh'));
     } catch (e) {

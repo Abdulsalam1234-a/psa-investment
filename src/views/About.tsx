@@ -22,7 +22,10 @@ interface AboutProps {
 }
 
 export const About: React.FC<AboutProps> = ({ setActiveTab, onOpenAuthModal }) => {
-  const { siteSettings, staffMembers } = useData();
+  const { siteSettings, staffMembers, events } = useData();
+  const primaryActiveEvent = events.find(
+    e => e.status !== 'closed' && e.status !== 'archived' && e.status !== 'completed' && e.status !== 'cancelled'
+  );
 
   const mission = siteSettings?.missionStatement || 'To democratize institutional-grade equity valuation, debunk speculative rumors in Nigerian capital markets, and provide actionable financial intelligence that outpaces inflation and currency volatility.';
   const vision = siteSettings?.visionStatement || "To stand as West Africa's foremost independent equity research authority, recognized internationally for analytical purity, innovative SME capital advisory, and transformative investor education.";
@@ -188,11 +191,11 @@ export const About: React.FC<AboutProps> = ({ setActiveTab, onOpenAuthModal }) =
                     </div>
 
                     <h2 className="font-serif font-black text-3xl sm:text-4xl text-white">
-                      Salami Abdullahi Adaviruku (Salami Abdullahi A.)
+                      {member.fullName}
                     </h2>
 
                     <div className="text-sm font-semibold text-[#C9A84C]">
-                      Founder, Chief Operating Officer & Lead Equity Research Analyst
+                      {member.roleTitle}
                     </div>
 
                     {/* Academic & Professional Credentials Badges */}
@@ -576,7 +579,7 @@ export const About: React.FC<AboutProps> = ({ setActiveTab, onOpenAuthModal }) =
               onClick={() => setActiveTab('events')}
               className="px-6 py-3.5 bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs rounded-xl transition-all cursor-pointer inline-flex items-center gap-2"
             >
-              Nov 28 FMVA Masterclass &rarr;
+              {primaryActiveEvent ? primaryActiveEvent.title : 'Explore Events & Programs'} &rarr;
             </button>
           </div>
         </div>

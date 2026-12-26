@@ -36,7 +36,10 @@ export const Navbar: React.FC<NavbarProps> = ({
   onSelectReport
 }) => {
   const { currentUser, memberProfile, isAdmin, isStaff, userRoleTitle, logout } = useAuth();
-  const { reports, announcements, siteSettings } = useData();
+  const { reports, announcements, siteSettings, events } = useData();
+  const primaryActiveEvent = events.find(
+    e => e.status !== 'closed' && e.status !== 'archived' && e.status !== 'completed' && e.status !== 'cancelled'
+  );
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -120,26 +123,26 @@ export const Navbar: React.FC<NavbarProps> = ({
 
         <div className="flex items-center gap-3 text-[11px]">
           <a
-            href="mailto:psainvestment.ng@gmail.com"
+            href={`mailto:${siteSettings?.officialEmail || 'psainvestment.ng@gmail.com'}`}
             className="hidden md:inline-flex items-center gap-1 text-slate-300 hover:text-[#C9A84C] transition-colors"
           >
             <Mail className="w-3 h-3 text-[#C9A84C]" />
-            <span>psainvestment.ng@gmail.com</span>
+            <span>{siteSettings?.officialEmail || 'psainvestment.ng@gmail.com'}</span>
           </a>
           <span className="hidden md:inline text-slate-600">|</span>
           <a
-            href="tel:+2347068371295"
+            href={`tel:${(siteSettings?.officialPhone || '+234 706 837 1295').replace(/[^0-9+]/g, '')}`}
             className="inline-flex items-center gap-1 text-slate-300 hover:text-[#C9A84C] font-mono transition-colors"
           >
             <Phone className="w-3 h-3 text-[#C9A84C]" />
-            <span>+234 706 837 1295</span>
+            <span>{siteSettings?.officialPhone || '+234 706 837 1295'}</span>
           </a>
           <span className="text-slate-600">|</span>
           <button
             onClick={() => setActiveTab('events')}
-            className="text-[#C9A84C] hover:underline font-bold text-[11px] cursor-pointer"
+            className="text-[#C9A84C] hover:underline font-bold text-[11px] cursor-pointer max-w-[190px] truncate"
           >
-            Nov 28 FMVA Summit &rarr;
+            {primaryActiveEvent ? primaryActiveEvent.title : 'Events & Programs'} &rarr;
           </button>
         </div>
       </div>

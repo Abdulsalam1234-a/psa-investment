@@ -20,7 +20,7 @@ interface ServicesProps {
 }
 
 export const Services: React.FC<ServicesProps> = ({ setActiveTab, onOpenAuthModal }) => {
-  const { services } = useData();
+  const { services, loading } = useData();
 
   const getServiceIcon = (iconName: string) => {
     switch (iconName) {
@@ -80,7 +80,27 @@ export const Services: React.FC<ServicesProps> = ({ setActiveTab, onOpenAuthModa
 
       {/* Services List */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
-        {services.map((svc, idx) => (
+        {loading && services.length === 0 ? (
+          <div className="bg-white rounded-3xl p-12 text-center border border-slate-200 text-slate-500 text-sm">
+            Loading live advisory services from server...
+          </div>
+        ) : services.length === 0 ? (
+          <div className="bg-white rounded-3xl p-12 text-center border border-slate-200 text-slate-500 space-y-3">
+            <h3 className="font-serif font-bold text-xl text-[#0A1F44]">
+              Advisory Capabilities Desk
+            </h3>
+            <p className="text-xs max-w-md mx-auto">
+              Service offerings are published and updated directly from the PSA Investment backend portal. Reach out via Contact Us for direct bespoke mandates.
+            </p>
+            <button
+              onClick={() => setActiveTab('contact')}
+              className="px-5 py-2.5 bg-[#0A1F44] text-[#C9A84C] font-bold text-xs rounded-xl cursor-pointer"
+            >
+              Contact Advisory Desk
+            </button>
+          </div>
+        ) : (
+          services.map((svc, idx) => (
           <div
             key={svc.id}
             id={svc.slug}
@@ -148,7 +168,8 @@ export const Services: React.FC<ServicesProps> = ({ setActiveTab, onOpenAuthModa
               </div>
             </div>
           </div>
-        ))}
+          ))
+        )}
       </section>
 
       {/* CTA Bottom */}

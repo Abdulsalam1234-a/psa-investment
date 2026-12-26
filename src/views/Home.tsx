@@ -34,12 +34,12 @@ export const Home: React.FC<HomeProps> = ({
   onOpenAuthModal,
   onSelectReport
 }) => {
-  const { services, reports, videos, chronicles, siteSettings, logChronicleDownload, refreshData } = useData();
+  const { services, reports, equityDossiers, events, videos, chronicles, siteSettings, logChronicleDownload, refreshData } = useData();
 
   // Ensure fresh real-time database query on view mount
   React.useEffect(() => {
-    refreshData();
-  }, []);
+    refreshData(true);
+  }, [refreshData]);
 
   const latestChronicle = chronicles[0];
 
@@ -116,19 +116,25 @@ export const Home: React.FC<HomeProps> = ({
                 </button>
               </div>
 
-              {/* Stats badges */}
+              {/* Live Backend Stats badges */}
               <div className="pt-6 border-t border-white/10 grid grid-cols-3 gap-4 text-center lg:text-left max-w-lg mx-auto lg:mx-0">
                 <div>
-                  <div className="font-serif font-black text-2xl sm:text-3xl text-white">30+</div>
-                  <div className="text-xs text-slate-400 font-medium">NGX Equities Covered</div>
+                  <div className="font-serif font-black text-2xl sm:text-3xl text-white">
+                    {chronicles.length}
+                  </div>
+                  <div className="text-xs text-slate-400 font-medium">Published Chronicles</div>
                 </div>
                 <div>
-                  <div className="font-serif font-black text-2xl sm:text-3xl text-[#C9A84C]">100%</div>
-                  <div className="text-xs text-slate-400 font-medium">Independent Research</div>
+                  <div className="font-serif font-black text-2xl sm:text-3xl text-[#C9A84C]">
+                    {reports.length + equityDossiers.length}
+                  </div>
+                  <div className="text-xs text-slate-400 font-medium">Research &amp; Dossiers</div>
                 </div>
                 <div>
-                  <div className="font-serif font-black text-2xl sm:text-3xl text-white">₦500B+</div>
-                  <div className="text-xs text-slate-400 font-medium">Banking Recap Tracked</div>
+                  <div className="font-serif font-black text-2xl sm:text-3xl text-white">
+                    {events.filter(e => e.status !== 'closed' && e.status !== 'archived' && e.status !== 'completed' && e.status !== 'cancelled').length}
+                  </div>
+                  <div className="text-xs text-slate-400 font-medium">Active Programs</div>
                 </div>
               </div>
             </div>
@@ -141,8 +147,8 @@ export const Home: React.FC<HomeProps> = ({
                   <div className="flex items-center justify-between border-b border-white/10 pb-4">
                     <div className="flex items-center gap-3">
                       <img
-                        src="/salami-abdullahi.jpg"
-                        alt="Salami Abdullahi - Founder, CEO & Chief Analyst"
+                        src={siteSettings?.managementTeam?.[0]?.photoUrl || siteSettings?.ceoPhotoUrl || '/salami-abdullahi.jpg'}
+                        alt={`${siteSettings?.managementTeam?.[0]?.fullName || 'Salami Abdullahi'} - ${siteSettings?.managementTeam?.[0]?.roleTitle || 'Founder, CEO & Chief Analyst'}`}
                         className="w-12 h-12 rounded-full object-cover ring-2 ring-[#C9A84C] shadow-md shrink-0"
                       />
                       <div>
@@ -218,14 +224,16 @@ export const Home: React.FC<HomeProps> = ({
               {/* Headshot Photo */}
               <div className="relative mb-5">
                 <img
-                  src="/salami-abdullahi.jpg"
-                  alt="Salami Abdullahi - Founder, CEO, COO, and Chief Analyst of PSA Investment"
+                  src={siteSettings?.managementTeam?.[0]?.photoUrl || siteSettings?.ceoPhotoUrl || '/salami-abdullahi.jpg'}
+                  alt={`${siteSettings?.managementTeam?.[0]?.fullName || 'Salami Abdullahi'} - ${siteSettings?.managementTeam?.[0]?.roleTitle || 'Founder, CEO, COO, and Chief Analyst of PSA Investment'}`}
                   className="w-40 h-40 sm:w-44 sm:h-44 rounded-2xl object-cover ring-4 ring-[#C9A84C]/50 shadow-2xl border-2 border-[#C9A84C]"
                   loading="eager"
                 />
               </div>
 
-              <h3 className="font-serif text-2xl font-black text-white">Salami Abdullahi</h3>
+              <h3 className="font-serif text-2xl font-black text-white">
+                {siteSettings?.managementTeam?.[0]?.fullName || 'Salami Abdullahi'}
+              </h3>
               <p className="text-xs font-bold text-[#C9A84C] tracking-wide mt-1 uppercase">
                 Founder, CEO, COO, & Chief Analyst
               </p>
@@ -341,9 +349,8 @@ export const Home: React.FC<HomeProps> = ({
                 <button
                   onClick={() => {
                     logChronicleDownload(latestChronicle.id);
-                    const cachedDocx = typeof window !== 'undefined' ? localStorage.getItem(`psa_docx_${latestChronicle.id}`) : null;
                     const targetUrl =
-                      cachedDocx || latestChronicle.docxUrl || '/transcripts/PSA-Financial-Chronicle-VOL-XXIX.docx';
+                      latestChronicle.docxUrl || '/transcripts/PSA-Financial-Chronicle-VOL-XXIX.docx';
                     const targetName =
                       latestChronicle.docxFileName ||
                       `PSA_Financial_Transcript_${(latestChronicle.volume || 'VOL').replace(/[^a-zA-Z0-9]+/g, '_')}.docx`;
@@ -383,25 +390,33 @@ export const Home: React.FC<HomeProps> = ({
               <div className="lg:col-span-4 bg-white rounded-2xl p-4 border border-slate-300/80 space-y-3 font-sans">
                 <div className="text-[11px] font-bold uppercase text-[#0A1F44] border-b border-slate-200 pb-1.5 flex items-center justify-between">
                   <span>Market Barometer Snapshot</span>
-                  <span className="text-[10px] text-emerald-600 font-mono font-bold">+0.13% Close</span>
+                  <span className="text-[10px] text-emerald-600 font-mono font-bold">
+                    {latestChronicle?.briefingTime || 'Live Backend'}
+                  </span>
                 </div>
                 <div className="space-y-2 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-600 font-medium">NGX ASI:</span>
-                    <span className="font-bold text-slate-900">248,363.55 pts</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-600 font-medium">Equities Cap:</span>
-                    <span className="font-bold text-slate-900">₦161.26 Trillion</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-600 font-medium">Traded Value:</span>
-                    <span className="font-bold text-slate-900">₦20.50 Billion</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-600 font-medium">Top Gainer:</span>
-                    <span className="font-bold text-emerald-700">REGALINS (+10.0%)</span>
-                  </div>
+                  {latestChronicle?.marketBarometers && latestChronicle.marketBarometers.length > 0 ? (
+                    <>
+                      {latestChronicle.marketBarometers.slice(0, 3).map((baro, idx) => (
+                        <div key={idx} className="flex items-center justify-between gap-2">
+                          <span className="text-slate-600 font-medium truncate">{baro.metric}:</span>
+                          <span className="font-bold text-slate-900 shrink-0">{baro.fridayClose}</span>
+                        </div>
+                      ))}
+                      {latestChronicle.topGainers?.[0] && (
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-slate-600 font-medium">Top Gainer:</span>
+                          <span className="font-bold text-emerald-700 shrink-0">
+                            {latestChronicle.topGainers[0].ticker} ({latestChronicle.topGainers[0].change})
+                          </span>
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <div className="text-[11px] text-slate-500 py-2">
+                      Edition snapshot loads directly from the published Chronicle record.
+                    </div>
+                  )}
                 </div>
 
                 <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px]">

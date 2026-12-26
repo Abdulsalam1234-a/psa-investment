@@ -40,10 +40,9 @@ export const ChronicleReader: React.FC<ChronicleReaderProps> = ({
     if (e) e.preventDefault();
     logChronicleDownload(chronicle.id);
 
-    // Target Word document URL
-    const cachedDocx = typeof window !== 'undefined' ? localStorage.getItem(`psa_docx_${chronicle.id}`) : null;
+    // Target Word document URL straight from backend record
     const targetUrl =
-      cachedDocx || chronicle.docxUrl || '/transcripts/PSA-Financial-Chronicle-VOL-LIII.docx';
+      chronicle.docxUrl || '/transcripts/PSA-Financial-Chronicle-VOL-LIII.docx';
     const targetName =
       chronicle.docxFileName ||
       `PSA_Financial_Chronicle_${(chronicle.volume || 'VOL').replace(/[^a-zA-Z0-9]+/g, '_')}_Official.docx`;

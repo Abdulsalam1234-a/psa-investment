@@ -229,8 +229,27 @@ export const Events: React.FC<EventsProps> = ({
     };
   }, [selectedEventForDetail, selectedEventForRegister]);
 
-  // Countdown timer to Nov 28, 2026 FMVA Masterclass
-  const targetDate = useMemo(() => new Date('2026-11-28T09:00:00+01:00').getTime(), []);
+  // Dynamic countdown timer anchored to the viewed or next active backend event
+  const activeFeaturedEvent = useMemo(() => {
+    if (currentEvent) return currentEvent;
+    return (
+      events.find(
+        e => e.status !== 'closed' && e.status !== 'archived' && e.status !== 'completed' && e.status !== 'cancelled'
+      ) || null
+    );
+  }, [currentEvent, events]);
+
+  const targetDate = useMemo(() => {
+    if (activeFeaturedEvent?.startDate) {
+      const normalized = activeFeaturedEvent.startDate.includes('T')
+        ? activeFeaturedEvent.startDate
+        : `${activeFeaturedEvent.startDate}T09:00:00+01:00`;
+      const parsed = new Date(normalized).getTime();
+      if (!Number.isNaN(parsed)) return parsed;
+    }
+    return 0;
+  }, [activeFeaturedEvent]);
+
   const [timeLeft, setTimeLeft] = useState<{ days: number; hours: number; minutes: number; seconds: number }>({
     days: 0,
     hours: 0,
@@ -240,6 +259,10 @@ export const Events: React.FC<EventsProps> = ({
 
   useEffect(() => {
     const calculateTime = () => {
+      if (!targetDate) {
+        setTimeLeft({ days: 0, hours: 0, minutes: 0, seconds: 0 });
+        return;
+      }
       const now = new Date().getTime();
       const difference = targetDate - now;
 
@@ -250,6 +273,8 @@ export const Events: React.FC<EventsProps> = ({
           minutes: Math.floor((difference % (1000 * 60 * 60)) / (1000 * 60)),
           seconds: Math.floor((difference % (1000 * 60)) / 1000)
         });
+      } else {
+        setTimeLeft({ days: 0, hours: 0, minutes: 0, seconds: 0 });
       }
     };
 

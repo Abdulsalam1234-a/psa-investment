@@ -17,7 +17,12 @@ interface FooterProps {
 }
 
 export const Footer: React.FC<FooterProps> = ({ setActiveTab, onOpenAuthModal }) => {
-  const { siteSettings } = useData();
+  const { siteSettings, services, events } = useData();
+  const leadAnalyst = siteSettings?.managementTeam?.[0];
+  const primaryActiveEvent = events.find(
+    e => e.status !== 'closed' && e.status !== 'archived' && e.status !== 'completed' && e.status !== 'cancelled'
+  );
+  const socialLinks = leadAnalyst?.socialLinks || {};
 
   return (
     <footer className="bg-[#0A1F44] text-slate-300 pt-16 pb-12 border-t border-slate-800">
@@ -54,14 +59,18 @@ export const Footer: React.FC<FooterProps> = ({ setActiveTab, onOpenAuthModal })
               <div className="text-xs uppercase tracking-wider font-bold text-[#C9A84C] mb-1">
                 Executive Leadership
               </div>
-              <div className="text-sm font-semibold text-white">Salami Abdullahi</div>
-              <div className="text-xs text-slate-400">Founder, CEO, COO, and Chief Analyst</div>
+              <div className="text-sm font-semibold text-white">
+                {leadAnalyst?.fullName || 'Salami Abdullahi'}
+              </div>
+              <div className="text-xs text-slate-400">
+                {leadAnalyst?.roleTitle || 'Founder, CEO, COO, and Chief Analyst'}
+              </div>
             </div>
 
             {/* Social Icons */}
             <div className="flex items-center gap-3 pt-3">
               <a
-                href="https://youtube.com/@psa_investment"
+                href={socialLinks.youtube || 'https://youtube.com/@psa_investment'}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="w-9 h-9 rounded-lg bg-slate-800/80 hover:bg-[#C9A84C] hover:text-[#0A1F44] flex items-center justify-center text-slate-300 transition-all cursor-pointer"
@@ -70,7 +79,7 @@ export const Footer: React.FC<FooterProps> = ({ setActiveTab, onOpenAuthModal })
                 <YoutubeIcon className="w-4 h-4" />
               </a>
               <a
-                href="https://whatsapp.com/channel/0029Vb7oZ03D38CbwP1M8f0R"
+                href={siteSettings?.whatsappChannelUrl || 'https://whatsapp.com/channel/0029Vb7oZ03D38CbwP1M8f0R'}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="w-9 h-9 rounded-lg bg-slate-800/80 hover:bg-[#C9A84C] hover:text-[#0A1F44] flex items-center justify-center text-slate-300 transition-all cursor-pointer"
@@ -79,7 +88,7 @@ export const Footer: React.FC<FooterProps> = ({ setActiveTab, onOpenAuthModal })
                 <WhatsAppIcon className="w-4 h-4" />
               </a>
               <a
-                href="https://x.com/salami_abdulslm"
+                href={socialLinks.twitter || 'https://x.com/salami_abdulslm'}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="w-9 h-9 rounded-lg bg-slate-800/80 hover:bg-[#C9A84C] hover:text-[#0A1F44] flex items-center justify-center text-slate-300 transition-all cursor-pointer"
@@ -88,7 +97,7 @@ export const Footer: React.FC<FooterProps> = ({ setActiveTab, onOpenAuthModal })
                 <XIcon className="w-4 h-4" />
               </a>
               <a
-                href="https://www.instagram.com/salamiabdullahia"
+                href={socialLinks.instagram || 'https://www.instagram.com/salamiabdullahia'}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="w-9 h-9 rounded-lg bg-slate-800/80 hover:bg-[#C9A84C] hover:text-[#0A1F44] flex items-center justify-center text-slate-300 transition-all cursor-pointer"
@@ -142,7 +151,7 @@ export const Footer: React.FC<FooterProps> = ({ setActiveTab, onOpenAuthModal })
                   }}
                   className="hover:text-white transition-colors cursor-pointer text-amber-300 font-semibold"
                 >
-                  Events & FMVA (Nov 28)
+                  {primaryActiveEvent ? primaryActiveEvent.title : 'Events & Programs'}
                 </button>
               </li>
               <li>
@@ -207,12 +216,23 @@ export const Footer: React.FC<FooterProps> = ({ setActiveTab, onOpenAuthModal })
           <div className="space-y-3">
             <h4 className="font-bold text-white text-sm uppercase tracking-wider">Practice Areas</h4>
             <ul className="space-y-2 text-sm text-slate-400">
-              <li>NGX Banking Recapitalization</li>
-              <li>Institutional DCF Valuation</li>
-              <li>Dividend Sustainability Models</li>
-              <li>Commercial Solar PaaS</li>
-              <li>Real Estate Cashflow Analysis</li>
-              <li>Executive 3-Statement Modeling</li>
+              {services.length > 0 ? (
+                services.slice(0, 6).map(svc => (
+                  <li key={svc.id}>
+                    <button
+                      onClick={() => {
+                        setActiveTab('services');
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
+                      className="text-left hover:text-white transition-colors cursor-pointer"
+                    >
+                      {svc.title}
+                    </button>
+                  </li>
+                ))
+              ) : (
+                <li>Advisory offerings managed from backend desk</li>
+              )}
             </ul>
           </div>
 
